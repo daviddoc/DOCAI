@@ -12,6 +12,10 @@
 - Android, Windows y Linux comparten numeración, catálogo y extractor Markdown.
 - En Linux puedes escoger el motor de inferencia en Ajustes → Chat y GPU.
 
+### Correcciones de errores
+
+- Windows puede compilar el motor local con versiones de MinGW que carecen del control de consumo por hilo.
+
 ### Problemas conocidos
 
 - Algunas webs pueden ocultar mensajes antiguos durante la exportación de chats.
