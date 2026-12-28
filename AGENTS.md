@@ -1,0 +1,3 @@
+# Mantenimiento de DOC.AI
+
+Trabaja únicamente en main. Mensajes de commit, notas y documentación en español. Lee ARCHITECTURE.md y después solo los módulos pertinentes. Edita el catálogo y el extractor en shared. Ejecuta python3 scripts/version.py preparar para generar las copias. Anota los cambios en CHANGELOG.md bajo Sin publicar. No incluyas datos personales, claves ni directorios de ejecución. No publiques, crees etiquetas ni instales actualizaciones sin autorización explícita. Para publicar sigue README.md y verifica las tres compilaciones del mismo commit. Nunca borres ramas, borradores ni versiones por iniciativa propia.

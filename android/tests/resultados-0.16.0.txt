@@ -1,0 +1,24 @@
+Linux x86_64 · JNI SmolLM2 135M. Última línea Gemma 3 270M IT. No es una medición en móvil.
+Prefill 512 reused 512/623 TTFT 715.1 ms; eval 707.1 ms
+No prefix TTFT 3282.0 ms; eval 3252.4 ms
+Prueba 1 de 4
+4 hilos de entrada · 4 de salida · lote 128 / 64
+Prueba 2 de 4
+6 hilos de entrada · 3 de salida · lote 256 / 128
+Prueba 3 de 4
+6 hilos de entrada · 4 de salida · lote 256 / 64
+Prueba 4 de 4
+3 hilos de entrada · 3 de salida · lote 128 / 128
+Tuning OK 3 hilos de entrada · 3 de salida · lote 128 / 128 1.85 s al primer token · 64.0 t/s
+disk 0 generated 16 counted 16
+disk 226 generated 16 counted 16
+Reused 117 of 135; first token after submit (ms) 88.287586
+Without prefix (ms) 403.362495; byte-for-byte match
+session 1 input 687 output 16 reused 0 first 2400ms
+session 1 input 723 output 16 reused 702 first 103ms
+session 2 input 723 output 16 reused 0 first 2307ms
+session 2 input 26 output 2 reused 0 first 604ms
+Budget checks, shift and disabled mode OK
+Idle release, renewal, cancellation, UI hidden, critical memory and history OK
+Seguimiento y presupuesto de precarga OK
+Coincidencia exacta con 68 tokens de entrada reutilizados

@@ -1,0 +1,99 @@
+#Asistentes
+ChatGPT chatgpt.com
+Gemini gemini.google.com/app
+Claude claude.ai
+Mistral Le Chat chat.mistral.ai
+Kimi www.kimi.com
+DeepSeek chat.deepseek.com
+Copilot copilot.cloud.microsoft/home?auth=2&home=1
+Duck.ai duck.ai
+Grok grok.com
+Qwen chat.qwen.ai
+Meta AI www.meta.ai
+Poe poe.com
+HuggingChat huggingface.co/chat
+GLM · Z.ai Chat chat.z.ai
+MiniMax Agent agent.minimax.io
+Manus manus.im
+Google AI Studio aistudio.google.com
+OpenRouter openrouter.ai/chat
+LMArena lmarena.ai
+Character.AI character.ai
+Pi pi.ai
+Z.ai z.ai
+Euria euria.infomaniak.com
+Lumo lumo.proton.me
+#Investigación
+NotebookLM notebooklm.google.com
+Perplexity www.perplexity.ai
+Consensus consensus.app
+Elicit elicit.com
+SciSpace scispace.com
+Semantic Scholar www.semanticscholar.org
+Scite scite.ai
+ResearchRabbit www.researchrabbit.ai
+Connected Papers www.connectedpapers.com
+Google Académico scholar.google.com
+Explainpaper www.explainpaper.com
+ChatPDF www.chatpdf.com
+Humata www.humata.ai
+#Buscadores
+DuckDuckGo duckduckgo.com
+Brave Search search.brave.com
+You.com you.com
+Phind www.phind.com
+Google AI Mode www.google.com/search?udm=50
+Felo felo.ai
+Exa exa.ai
+#Docencia
+MagicSchool www.magicschool.ai
+Eduaide www.eduaide.ai
+Diffit web.diffit.me
+Brisk Teaching www.briskteaching.com
+Wayground wayground.com
+Kahoot! create.kahoot.it
+Curipod curipod.com
+Khanmigo www.khanmigo.ai
+Twee twee.com
+Quizlet quizlet.com
+#Escritura
+DeepL www.deepl.com/translator
+DeepL Write www.deepl.com/write
+QuillBot quillbot.com
+LanguageTool languagetool.org
+Grammarly www.grammarly.com
+Notion AI www.notion.com/product/ai
+Gamma gamma.app
+Napkin www.napkin.ai
+Canva www.canva.com
+#Imagen
+Adobe Firefly firefly.adobe.com
+Midjourney www.midjourney.com
+Ideogram ideogram.ai
+Leonardo app.leonardo.ai
+Recraft www.recraft.ai
+Krea www.krea.ai
+Playground playground.com
+Freepik www.freepik.com/ai
+Photoroom www.photoroom.com
+#Audio y vídeo
+Google Flow flow.google.com
+ElevenLabs elevenlabs.io
+Suno suno.com
+Udio www.udio.com
+Runway app.runwayml.com
+Pika pika.art
+Kling AI klingai.com
+Luma Dream Machine dream-machine.lumalabs.ai
+HeyGen www.heygen.com
+Descript www.descript.com
+#Código
+GitHub Copilot github.com/copilot
+v0 v0.app
+Bolt bolt.new
+Lovable lovable.dev
+Replit replit.com
+Google Colab colab.research.google.com
+Hugging Face Spaces huggingface.co/spaces
+#Repositorios
+GitHub · daviddoc github.com/daviddoc?tab=repositories

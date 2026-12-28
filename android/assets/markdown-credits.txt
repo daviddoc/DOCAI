@@ -1,0 +1,1 @@
+Markwon 4.6.2 · Copyright Dimitry Ivanov · Apache-2.0 (assets/Apache-2.0). CommonMark Java 0.13.0 · licencia en commonmark-license.txt.

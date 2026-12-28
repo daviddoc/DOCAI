@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DOC.AI
+Comment=Agentes locales y asistentes web
+Exec=docai
+Icon=docai
+Terminal=false
+Categories=Office;Network;
+StartupWMClass=docai

@@ -1,0 +1,7 @@
+MEMORY "4" "*   **Hecho:** El usuario establece que su ciudad es Toledo.\n*   **Asistente:** Confirma la información (\"Entendido\") en cada interacción.\n*   **Continuidad:** No hay decisiones ni tareas pendientes mencionadas."
+RESULT "Madrid."
+Profiles QVariant(QString, "A") QVariant(QString, "B")
+FREEZE true RESUME true
+"\n[Documento · lectura.pdf]\nToledo 2026\n[Fin del documento]\n\n[Documento · lectura.docx]\nToledo 2026\n[Fin del documento]\n\n[Documento · lectura.odt]\nToledo 2026\n[Fin del documento]"
+CATALOG 21 "21 archivos GGUF individuales con SHA-256"
+CATALOG 17 "Modelo verificado y guardado. Selecciónalo para asignarlo."

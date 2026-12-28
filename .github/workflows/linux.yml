@@ -1,0 +1,58 @@
+name: Compilar Linux · Native y AppImage
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - name: Preparar código y probar actualizador
+        run: |
+          echo "DOC_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          python3 scripts/version.py preparar
+          python3 -m unittest discover -s tests
+      - run: |
+          docker run --rm -e GITHUB_ACTIONS -e GITHUB_RUN_NUMBER -e DOC_COMMIT -v "$PWD:/src" -w /src debian:trixie bash -ec '
+            apt-get update
+            apt-get install -y --no-install-recommends build-essential qt6-webengine-dev qt6-base-dev qt6-declarative-dev libqt6sql6-sqlite qt6-wayland libminizip-dev zlib1g-dev libvulkan-dev glslc spirv-headers ca-certificates cmake ninja-build python3-pip pkg-config squashfs-tools unzip fonts-dejavu-core git libxkbcommon-x11-0 libxcb-cursor0
+            git config --global --add safe.directory /src
+            bash scripts/linux.sh'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docai-linux
+          if-no-files-found: error
+          retention-days: 3
+          path: |
+            dist/native
+            dist/docai.AppImage
+  subir:
+    if: inputs.tag != ''
+    needs: compilar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: docai-linux
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          python3 scripts/publicar.py subir dist/native linux x86_64 "$TAG"
+          python3 scripts/publicar.py subir dist/docai.AppImage linux-appimage x86_64 "$TAG"

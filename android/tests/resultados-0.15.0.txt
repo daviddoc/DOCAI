@@ -1,0 +1,28 @@
+Prueba JNI en Linux con SmolLM2-135M-Instruct-Q4_K_M.gguf, tests/Prime.java, 4 hilos, contexto 2048, muestreo determinista. Compilación local de pruebas C++ sin optimización. Se mide desde el envío con pesos cargados y se excluye la preparación previa. No es una comparación con ChatterUI ni una medición de Android.
+Reused 117 of 135; first token after submit (ms) 265.662386
+Without prefix (ms) 1127.268844; byte-for-byte match
+Reused 117 of 135; first token after submit (ms) 191.083867
+Without prefix (ms) 1080.396929; byte-for-byte match
+Reused 117 of 135; first token after submit (ms) 207.731519
+Without prefix (ms) 969.220168; byte-for-byte match
+Temas, tarea compartida y estado declarado OK
+package: name='es.doca.ia.mobile' versionCode='20' versionName='0.15.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+Seguimiento y presupuesto de precarga OK
+Idle release, renewal, cancellation, UI hidden, critical memory and history OK
+816 escenarios de inicio y precarga, límites e índices OK
+RAM: 771 escenarios de memoria, 64 combinaciones de protección y perfiles OK
+Parts OK
+DownloadName OK
+Origen de descarga OK
+APK, catálogo y recursos correctos
+Conversaciones y borrado independiente OK
+Migración y conservación al cambiar de motor OK
+Rama independiente y migración 6 OK
+Migración 7, favorito y eliminación en cascada OK
+Diálogos propios y enlaces de selección, cierre y cancelación comprobados
+Blob simulado 123 bytes íntegros
+Blob simulado 196608 bytes íntegros
+Blob simulado 321123 bytes íntegros
+Blob simulado 16777217 bytes íntegros
+Blob simulado 27588382 bytes íntegros
+Sesión, límite y errores simulados OK

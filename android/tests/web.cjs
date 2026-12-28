@@ -1,0 +1,18 @@
+const fs=require('node:fs'), assert=require('node:assert/strict');
+const send=eval(fs.readFileSync(__dirname+'/../assets/send.js','utf8')),extract=eval(fs.readFileSync(__dirname+'/../assets/extract.js','utf8'));
+global.location={origin:'https://chatgpt.com'};
+const field={innerText:'',getClientRects:()=>[1],focus(){},isContentEditable:true,dispatchEvent(){}};
+let clicks=0;
+const btn={getClientRects:()=>[1],getAttribute:()=>null,click(){clicks++}};
+global.document={querySelector:s=>s==='#prompt-textarea'?field:s.startsWith('button')?btn:null,execCommand:(x,b,text)=>{field.innerText=text;return true}};
+assert.equal(send('claude.ai','prueba',0),'wait');
+assert.equal(send('chatgpt.com','prueba',0),'filled');
+assert.equal(send('chatgpt.com','otro',0),'draft');
+assert.equal(send('chatgpt.com','otro',1),'manual');
+assert.equal(clicks,0);
+assert.equal(send('chatgpt.com','prueba',1),'clicked');assert.equal(clicks,1);
+global.window={getSelection:()=>''};
+const txt=nodeValue=>({nodeType:3,nodeValue});
+document.querySelectorAll=s=>[s.includes('user-query')?{innerText:'pregunta',getClientRects:()=>[1]}:{tagName:'P',getClientRects:()=>[1],childNodes:[txt('Texto '),{tagName:'STRONG',childNodes:[txt('importante')]}]}];
+assert.deepEqual(extract(),['','pregunta','Texto **importante**']);
+console.log('Adaptadores simulados, control de dominio, protección de borrador y Markdown OK');

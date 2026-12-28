@@ -1,0 +1,2 @@
+{'code': 2, 'hits': 0, 'hot': 0, 'input': 888, 'mtpState': 0, 'reused': 0, 'skipped': 21, 'templateState': 2, 'tries': 0} AZUL 5.51
+{'released': True}  0.15

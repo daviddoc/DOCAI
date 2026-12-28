@@ -1,0 +1,14 @@
+<resources>
+ <style name="DocTheme" parent="@android:style/Theme.Material.NoActionBar">
+  <item name="android:windowBackground">#000000</item>
+  <item name="android:colorBackground">#000000</item>
+  <item name="android:statusBarColor">#000000</item>
+  <item name="android:navigationBarColor">#000000</item>
+  <item name="android:colorAccent">#FFFFFF</item>
+  <item name="android:colorControlActivated">#FFFFFF</item>
+  <item name="android:colorControlNormal">#BBFFFFFF</item>
+  <item name="android:colorControlHighlight">#28FFFFFF</item>
+  <item name="android:textColorHighlight">#44FFFFFF</item>
+  <item name="android:forceDarkAllowed">false</item>
+ </style>
+</resources>

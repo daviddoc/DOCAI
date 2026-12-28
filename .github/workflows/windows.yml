@@ -1,0 +1,63 @@
+name: Compilar Windows
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - name: Preparar código y probar actualizador
+        run: |
+          echo "DOC_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          python3 scripts/version.py preparar
+          python3 -m unittest discover -s tests
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64-posix ninja-build libegl1 libxkbcommon0 libnss3 libasound2t64 libxcomposite1 libxdamage1 libxrandr2 libxtst6
+          sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix
+          python3 -m pip install PySide6==6.12.1
+          bash scripts/windows.sh
+          cd desktop
+          export QT_QPA_PLATFORM=offscreen QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu PYTHONPATH=.
+          python3 pruebas/test_workspace.py
+          python3 pruebas/test_update_ui.py
+          python3 pruebas/test_download_web.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docai-windows
+          if-no-files-found: error
+          retention-days: 3
+          path: |
+            dist/windows.exe
+            dist/windows.zip
+  subir:
+    if: inputs.tag != ''
+    needs: compilar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: docai-windows
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          python3 scripts/publicar.py subir dist/windows.exe windows x64 "$TAG"
+          python3 scripts/publicar.py paquete dist/windows.zip DOCAI-${TAG#v}-windows-x64.zip "$TAG"

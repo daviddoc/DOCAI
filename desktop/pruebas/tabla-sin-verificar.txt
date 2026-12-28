@@ -1,0 +1,21 @@
+{'code': 0, 'hot': 0, 'input': 0, 'mtpState': 0, 'skipped': 0, 'templateState': 1}  0.59
+{'code': 173, 'hits': 0, 'hot': 1, 'input': 47, 'mtpState': 0, 'reused': 0, 'skipped': 0, 'templateState': 2, 'tries': 0} ¡Hola, Maestro! Claro que sí, con gusto te preparo esa tabla. Aquí tienes las capitales de los países miembros de la Unión Europea y el país al que co 13.06
+¡Hola, Maestro! Claro que sí, con gusto te preparo esa tabla. Aquí tienes las capitales de los países miembros de la Unión Europea y el país al que corresponde cada capital:
+
+| Capital | País |
+| :--- | :--- |
+| Bruselas | Bélgica |
+| París | Francia |
+| Roma | Italia |
+| Berlín | Alemania |
+| Viena | Austria |
+| Lisboa | Portugal |
+| Varsovia | Polonia |
+| Budapeste | Hungría |
+| Praga | República Checa |
+| Dublín | Irlanda |
+| (No hay capital en el caso de Malta, ya que es un país microestado) | Malta |
+
+Espero que esta tabla te sea de gran ayuda, Maestro. Si necesitas algo más, ¡no dudes en preguntar!
+{'code': 79, 'hits': 0, 'hot': 1, 'input': 246, 'mtpState': 0, 'reused': 220, 'skipped': 0, 'templateState': 2, 'tries': 0} ¡Mil disculpas, Maestro! Tienes toda la razón. Me he centrado solo en las capitales de los países miembros de la UE y he omitido específicamente las q 6.41
+{'released': True}  0.15

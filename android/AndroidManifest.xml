@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="es.doca.ia.mobile" android:versionCode="@CODE@" android:versionName="@VERSION@">
+<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+<uses-permission android:name="android.permission.WAKE_LOCK"/>
+<uses-permission android:name="android.permission.VIBRATE"/>
+<permission android:name="es.doca.ia.mobile.MEMORY_INTERNAL" android:protectionLevel="signature"/>
+<uses-permission android:name="es.doca.ia.mobile.MEMORY_INTERNAL"/>
+<queries><intent><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https"/></intent></queries>
+<application android:networkSecurityConfig="@xml/network" android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:theme="@style/DocTheme" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="DOC.AI" android:enableOnBackInvokedCallback="false">
+<provider android:name="es.doca.ia.MarkdownFile" android:authorities="es.doca.ia.mobile.markdown" android:exported="false" android:grantUriPermissions="true"/>
+<service android:name="es.doca.ia.GenerationService" android:exported="false" android:process=":local" android:foregroundServiceType="specialUse" android:stopWithTask="true">
+<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-initiated offline GGUF text generation on device until completion or user cancellation"/>
+</service>
+<activity android:name="es.doca.ia.Local" android:launchMode="singleTop" android:exported="false" android:process=":local" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode"/>
+<activity android:name="es.doca.ia.ProcessSelection" android:label="Consultar en DOC.AI" android:theme="@android:style/Theme.NoDisplay" android:exported="true" android:noHistory="true">
+<intent-filter><action android:name="android.intent.action.PROCESS_TEXT"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
+</activity>
+<activity android:name="es.doca.ia.Main" android:launchMode="singleTop" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+<intent-filter><action android:name="android.intent.action.SEND"/><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/*"/><data android:mimeType="image/*"/><data android:mimeType="application/*"/></intent-filter>
+</activity></application></manifest>

@@ -1,0 +1,28 @@
+RAM: 771 escenarios de memoria, 64 combinaciones de protección y perfiles OK
+816 escenarios de inicio y precarga, límites e índices OK
+Origen de descarga OK
+Parts OK
+Idle release, renewal, cancellation, UI hidden, critical memory and history OK
+Tipos, archivos y destino web OK
+chatgpt.com OK
+claude.ai OK
+gemini.google.com OK
+chat.deepseek.com OK
+chat.mistral.ai OK
+copilot.microsoft.com OK
+aistudio.google.com OK
+www.kimi.com OK
+duck.ai OK
+chat.z.ai OK
+Eventos sin sondeo, privacidad, lectura única, borradores y cierre OK
+Adaptadores simulados, control de dominio, protección de borrador y Markdown OK
+Blob simulado 123 bytes íntegros
+Blob simulado 196608 bytes íntegros
+Blob simulado 321123 bytes íntegros
+Blob simulado 16777217 bytes íntegros
+Blob simulado 27588320 bytes íntegros
+Sesión, límite y errores simulados OK
+APK, catálogo y recursos correctos
+Signer #1 certificate DN: CN=DOC.AI
+Signer #1 certificate SHA-256 digest: 7320bc0dd4d9a93741ebbfd31534e6728ce18cf7f935ad83cf6396884156e87f
+package: name='es.doca.ia.mobile' versionCode='17' versionName='0.14.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
