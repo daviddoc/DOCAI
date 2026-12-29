@@ -27,7 +27,7 @@ mv "$T"/DOC.AI-Desktop-*.AppImage "$T/docai.AppImage"
 export QT_QPA_PLATFORM=offscreen QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu QTWEBENGINE_DISABLE_SANDBOX=1 HOME=$(mktemp -d)
 for test in workspace export sidebar;do
  echo "Prueba de $test en Linux nativo"
- timeout 90 "$T/native" --test-"$test"
+ HOME=$(mktemp -d) timeout 90 "$T/native" --test-"$test"
  echo "Prueba de $test en AppImage"
- timeout 90 "$T/docai.AppImage" --appimage-extract-and-run --test-"$test"
+ HOME=$(mktemp -d) timeout 90 "$T/docai.AppImage" --appimage-extract-and-run --test-"$test"
 done

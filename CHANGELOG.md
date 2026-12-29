@@ -14,7 +14,7 @@
 
 ### Correcciones de errores
 
-- Linux incluye Qt SVG en el entorno de pruebas para mostrar los iconos Breeze.
+- Linux incluye Qt SVG y su complemento de lectura en el entorno de pruebas para mostrar los iconos Breeze.
 
 - Windows puede compilar el motor local con versiones de MinGW que carecen del control de consumo por hilo.
 
