@@ -26,9 +26,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
-      - run: |
-          sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'ndk;26.3.11579264' 'cmake;3.22.1'
+      - name: Preparar SDK Android y navegador de pruebas
+        run: |
+          sdkmanager="${ANDROID_HOME:?SDK Android no disponible}/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          "$sdkmanager" 'platforms;android-36' 'build-tools;35.0.0' 'ndk;26.3.11579264' 'cmake;3.22.1'
           python3 -m pip install pillow playwright
           python3 -m playwright install --with-deps chromium
       - run: bash scripts/android.sh

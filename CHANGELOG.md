@@ -20,6 +20,8 @@
 
 ### Correcciones de errores
 
+- La compilación de Android utiliza el SDK preinstalado de GitHub Actions sin solicitar el paquete obsoleto tools.
+
 - Linux incluye Qt SVG y su complemento de lectura en el entorno de pruebas para mostrar los iconos Breeze.
 
 - Windows puede compilar el motor local con versiones de MinGW que carecen del control de consumo por hilo.
