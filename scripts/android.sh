@@ -18,6 +18,7 @@ python3 tests/check.py
 python3 tests/icon.py
 python3 tests/drawer.py
 python3 tests/conversation.py
+python3 tests/export_review.py
 python3 tests/timeline.py
 python3 tests/delayed.py
 cp "$apk" ../dist/android.apk

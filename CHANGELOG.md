@@ -4,6 +4,10 @@
 
 ### Nuevas funcionalidades
 
+- Revisa y selecciona los mensajes recuperados antes de exportar un chat web en Android, Linux o Windows.
+- Guarda Markdown con propiedades de Obsidian, actualiza un archivo anterior compatible o crea una página HTML autónoma.
+- Incluye los recursos accesibles de los mensajes seleccionados en el HTML o en un ZIP junto al Markdown.
+
 - En Ajustes → Actualizaciones puedes consultar las novedades y decidir cuándo instalar cada versión.
 - Linux incorpora una edición nativa con Qt del sistema y motores CPU y Vulkan, además de la AppImage.
 

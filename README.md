@@ -2,6 +2,15 @@
 
 Aplicación de asistentes web con perfiles separados, pantalla dividida y agentes locales GGUF. Android arm64, Linux x86-64 y Windows x64. La implementación gráfica es diferente en cada plataforma. Consulta [Android](android/README.md), [Linux](desktop/README.md), [Windows](desktop/Windows.md) y el [registro de cambios](CHANGELOG.md). Las notas históricas de esos documentos describen versiones anteriores. Esta guía rige las compilaciones nuevas.
 
+## Exportar conversaciones web
+
+En Linux y Windows usa Ctrl+S en el panel o el menú **Exportar conversación · Markdown o HTML**. En Android usa **Compartir conversación · MD o HTML**. Deja el chat abierto hasta que aparezca la vista previa. Comprueba el inicio, el final y los avisos. El contador indica cuántos mensajes se recuperaron de la rama abierta. Usa los filtros o marca mensajes individuales. La exportación de chats de agentes locales conserva su funcionamiento anterior.
+
+- **Markdown · Obsidian** incluye título, fecha de exportación, fecha de actualización, IA, URL sin parámetros ni fragmento, número de mensajes y posibles avisos en las propiedades YAML. Los mensajes conservan Markdown.
+- **Actualizar un .md…** lee en la vista local una exportación completa de esta versión sin recursos, hasta 24 MiB. Compara servicio, URL y el texto previo en orden. Si coinciden, inserta los mensajes nuevos antes de las notas finales. Si faltan mensajes o cambió el contenido, guarda otra copia. Los archivos antiguos sin metadatos requieren una primera exportación nueva. Elige dónde guardar. Android puede añadir un sufijo al nombre en lugar de reemplazar el archivo.
+- **HTML autónomo** genera una página estática sin scripts, con tablas, código y recursos integrados si se solicitan. Los enlaces a otras páginas requieren conexión. Las fórmulas se mantienen en texto TeX.
+- **Incluir imágenes y adjuntos** solicita solo los recursos identificados en los mensajes elegidos. Admite imágenes PNG, JPEG, GIF o WebP y enlaces de descarga compatibles como PDF, ZIP, JSON, TXT, CSV, Markdown, MP3 y WAV. Puede incluir la imagen presentada en la web en lugar del original de mayor resolución. El acceso depende de la sesión, la vigencia del enlace y las restricciones del servicio. Se intenta recuperar hasta 32 recursos, 5 MiB por recurso y 16 MiB en total. En Markdown, si se obtiene algún archivo, extrae el ZIP completo en tu bóveda y conserva la carpeta recursos al lado de la nota.
+
 ## Actualizaciones
 
 La primera instalación se hace manualmente. El único canal es estable. Ajustes → Actualizaciones muestra versión, compilación y commit, permite buscar, consultar las novedades y abrir las versiones en GitHub. Las compilaciones locales no consultan la red. Android comprueba al volver, como máximo cada cinco minutos. Linux y Windows comprueban al arrancar si han pasado seis horas. Los fallos de red automáticos se silencian. Solo se instala tras una acción explícita. No se modifican perfiles, modelos ni ajustes.

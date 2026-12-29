@@ -37,6 +37,7 @@
   if(tag==='IMG')return n.alt?'['+n.alt+']':'[Imagen]';
   if(tag==='HR')return '\n\n---\n\n';
   const c=children();
+  if(tag==='A'&&n.hasAttribute('download'))return c||'[Adjunto]';
   if(tag==='A'&&/^https?:/.test(n.href))return '['+c+']('+n.href.replace(/\)/g,'%29')+')';
   if(tag==='CODE')return ticks+c+ticks;
   if(tag==='STRONG'||tag==='B')return '**'+c+'**';
@@ -47,6 +48,70 @@
   if(tag==='LI')return (n.parentElement.tagName==='OL'?(n.parentElement.start+Array.from(n.parentElement.children).indexOf(n))+'. ':'- ')+c.trim()+'\n';
   return c+(['P','DIV','UL','OL','SECTION'].includes(tag)?'\n\n':'');
  }
+ // Keep URLs in the source tab. Only send the selected file bytes to the offline preview.
+ const sources=[],byURL=new Map();
+ function resources(content){
+  const found=new Set();
+  for(const node of content.querySelectorAll('img,a[download],a[href^="blob:"]')){
+   if(node.closest(skip)||node.closest('pre,code'))continue;
+   const picture=node.tagName==='IMG';
+   if(picture&&node.naturalWidth&&node.naturalWidth<=40&&node.naturalHeight<=40)continue;
+   const url=picture?node.currentSrc||node.src:node.href;
+   if(!picture&&!node.hasAttribute('href'))continue;
+   if(!/^(https:|blob:|data:image\/(png|jpeg|webp|gif);base64,)/i.test(url))continue;
+   if(!byURL.has(url)){
+    if(sources.length>=512)continue;
+    byURL.set(url,sources.length);sources.push({url,picture});
+   }
+   found.add(byURL.get(url));
+  }
+  return [...found];
+ }
+ let transfer,active,controller;
+ async function prepare(i){
+  if(i===-1){
+   const u=new URL(page);
+   transfer=JSON.stringify({title:state.title,url:u.origin+u.pathname,partial:state.partial,reason:state.reason,rows:state.rows.map(({role,text,media})=>({role,text,media}))});
+   return;
+  }
+  const {picture,url}=sources[i];
+  controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),9000);
+  try{
+   const response=await fetch(url,{signal:controller.signal,credentials:'same-origin',referrerPolicy:'no-referrer'});
+   const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+   const limit=5*1024*1024;
+   if(!response.ok||!response.body||Number(response.headers.get('content-length'))>limit||
+      !(picture?/^image\/(png|jpeg|gif|webp)$/:/^(image\/(png|jpeg|gif|webp)|application\/(pdf|zip|json)|text\/(plain|csv|markdown)|audio\/(mpeg|wav))$/).test(mime))throw Error();
+   const reader=response.body.getReader(),pieces=[];
+   let size=0;
+   for(;;){
+    const {value,done}=await reader.read();if(done)break;
+    size+=value.length;
+    if(size>limit){controller.abort();throw Error();}
+    pieces.push(value);
+   }
+   if(!size)throw Error();
+   const uri=await new Promise((ok,fail)=>{
+    const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=fail;
+    f.readAsDataURL(new Blob(pieces,{type:mime}));
+   });
+   transfer=uri;
+  }finally{clearTimeout(timer);}
+ }
+ state.pull=(i,offset)=>{
+  if(location.href!==page||!state.done||state.error||state.stopped)return null;
+  if(active!==i){
+   active=i;transfer=undefined;
+   prepare(i).catch(()=>{transfer=''});
+  }
+  if(transfer===undefined)return false;
+  let end=Math.min(offset+49152,transfer.length);
+  if(end<transfer.length&&/[\uD800-\uDBFF]/.test(transfer[end-1]))end--;
+  const part=[transfer.slice(offset,end),end===transfer.length];
+  if(part[1]){transfer=undefined;active=undefined}
+  return part;
+ };
  const selector=[user,bot,fallback].join(',');
  const excluded='nav,aside,[role=dialog],[hidden],[aria-hidden=true],form,pre,code,[contenteditable=true]';
  const visible=n=>n.getClientRects().length&&!n.closest(excluded);
@@ -84,7 +149,7 @@
   if(location.href===page&&scroller.isConnected)scroller.scrollTop=atEnd?end():old;
   scroller.style.scrollBehavior=behavior;
  };
- state.cancel=()=>{if(!state.done&&!state.stopped){state.stopped=true;restore()}};
+ state.cancel=()=>{controller?.abort();if(!state.done&&!state.stopped){state.stopped=true;restore()}};
  function check(){
   if(state.stopped||location.href!==page||!scroller.isConnected)throw Error('navigation');
  }
@@ -112,7 +177,8 @@
   if(prev&&prev.signature===signature&&prev.item.id===id&&prev.item.role===role)return prev.item;
   const content=role==='user'?(n.querySelector('.query-text,[data-user-message-copy],[data-testid="user-message"]')||n):n;
   const text=(role==='user'?content.innerText:markdown(content)).trim();
-  const item={role,text,id};
+  const media=resources(content);
+  const item={role,text:text||(media.length?"[Adjunto]":""),id,media};
   cache.set(n,{signature,item});return item;
  }
  const same=(a,b)=>a.id&&b.id?a.id===b.id:a.role===b.role&&a.text===b.text;
@@ -126,7 +192,7 @@
    if(!item.text)continue;
    const last=batch[batch.length-1];
    if(last&&item.id&&item.id===last.id&&item.text!==last.text)
-    batch[batch.length-1]={...item,text:last.text+'\n\n'+item.text};
+    batch[batch.length-1]={...item,media:[...new Set([...last.media,...item.media])],text:last.text+'\n\n'+item.text};
    else batch.push(item);
   }
   if(!batch.length){if(all.length)interrupted=true;return;}

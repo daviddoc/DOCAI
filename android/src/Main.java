@@ -899,7 +899,7 @@ public class Main extends Ink {
    toggle(s,"desk");dismiss();for(Tab a:tabs)if(a.s==s&&a.w!=null){configure(a);a.w.reload();}
   });
   entry(l,0xe8d4,second==null?"Dividir pantalla":"Salir de pantalla dividida",()->{if(second==null)chooseSplit();else show(current);});
-  entry(l,0xe80d,"Compartir conversación (.md)",this::shareChat);
+  entry(l,0xe80d,"Compartir conversación · MD o HTML",this::shareChat);
   entry(l,0xe89e,"AI Exporter · Abrir en navegador",()->exportBrowser(w));
   entry(l,0xe2c4,"Extraer respuesta a Markdown",this::extract);entry(l,0xe8b8,"Herramientas",this::tools);
   entry(l,0xe838,flag(s,"fav")?"Quitar de favoritas":"Añadir a favoritas",()->{toggle(s,"fav");dismiss();});
@@ -1022,7 +1022,7 @@ public class Main extends Ink {
   entry(l,0xe8b5,"Historial unificado",()->history("",0));
   if(current!=null){
    entry(l,0xe8d4,second==null?"Dividir pantalla":"Salir de pantalla dividida",()->{if(second==null)chooseSplit();else show(current);});
-   entry(l,0xe80d,"Compartir conversación (.md)",this::shareChat);
+   entry(l,0xe80d,"Compartir conversación · MD o HTML",this::shareChat);
   entry(l,0xe89e,"AI Exporter · Abrir en navegador",()->exportBrowser(current.w));
   entry(l,0xe2c4,"Extraer respuesta a Markdown",this::extract);
   }

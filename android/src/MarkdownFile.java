@@ -63,18 +63,19 @@ public final class MarkdownFile extends ContentProvider {
  public int delete(Uri u,String s,String[] a){throw new UnsupportedOperationException();}
  static void offer(Ink a,File f,int count,String detail){
   if(a.isDestroyed()||a.isFinishing())return;
-  new InkDialog.Builder(a).setTitle("Conversación en Markdown")
+  String mime=f.getName().endsWith(".zip")?"application/zip":f.getName().endsWith(".html")?"text/html":MIME;
+  new InkDialog.Builder(a).setTitle("Exportar conversación")
    .setMessage(f.getName()+"\n"+count+" mensajes · "+android.text.format.Formatter.formatShortFileSize(a,f.length())+"\n\n"+detail)
    .setNegativeButton("Cancelar",(d,i)->f.delete()).setOnCancelListener(d->f.delete())
    .setNeutralButton("Guardar",(d,i)->{
     a.pendingMarkdown=f;
     try{a.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-     .setType(MIME).putExtra(Intent.EXTRA_TITLE,f.getName()),91);}
+     .setType(mime).putExtra(Intent.EXTRA_TITLE,f.getName()),91);}
     catch(Exception e){a.pendingMarkdown=null;a.toast("No se pudo abrir el selector de archivos");}
    }).setPositiveButton("Compartir",(d,i)->{
     Uri uri=new Uri.Builder().scheme("content").authority(a.getPackageName()+".markdown")
       .appendPath(f.getParentFile().getName()).appendPath(f.getName()).build();
-    Intent send=new Intent(Intent.ACTION_SEND).setType(MIME).putExtra(Intent.EXTRA_STREAM,uri)
+    Intent send=new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM,uri)
       .putExtra(Intent.EXTRA_TITLE,f.getName()).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
     send.setClipData(ClipData.newUri(a.getContentResolver(),f.getName(),uri));
     try{a.startActivity(Intent.createChooser(send,"Compartir conversación"));}

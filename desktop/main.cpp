@@ -970,7 +970,7 @@ struct App : QMainWindow {
             top->addWidget(icon(0xe5d4, "Opciones", [=] {
                 QMenu m;
                 m.addAction("Archivos y código…",[=]{fileList(id);});
-                m.addAction("Conversación completa en Markdown",[=]{exportAll(id);});
+                m.addAction("Exportar conversación · Markdown o HTML",[=]{exportAll(id);});
                 m.addAction("Comparar con un agente local…",[=]{pickMixed(id);});
                 m.addSeparator();
                 m.addAction("Recargar",[=]{v->reload();});
@@ -2250,15 +2250,11 @@ int main(int argc, char **argv) {
             v->page()->runJavaScript(txt("files.js")+"\n;window.__docaiListFiles();window.__docaiSelectFile(0)",1,[&](QVariant data){
                 auto x=data.toList();if(x.size()!=3||x.first()!="Título.html"){app.exit(42);return;}
                 v->page()->runJavaScript("("+txt("conversation.js")+")('docTest')",1);
-                QTimer::singleShot(7900,&w,[&]{
-                    v->page()->runJavaScript(txt("md-result.js").replace("DOC_KEY","docTest"),1,[&](QVariant r){
-                        auto y=r.toList();app.exit(y.size()==2&&y.last().toString().contains("Pregunta")&&y.last().toString().contains("Título")?0:43);
-                    });
-                });
+                QTimer::singleShot(9000,&w,[&,v]{w.reviewChat(v,"ChatGPT","docTest");});
             });
         });
         v->setHtml(R"(<main><div data-message-author-role="user">Pregunta</div><div data-message-author-role="assistant"><pre><code>&lt;!doctype html&gt;&lt;title&gt;Título&lt;/title&gt;</code></pre></div></main>)",QUrl("https://chatgpt.com/offline"));
-        QTimer::singleShot(12000,&app,[&]{app.exit(44);});return app.exec();
+        QTimer::singleShot(30000,&app,[&]{app.exit(44);});return app.exec();
     }
     if(app.arguments().contains("--test-workspace")){
         if(!App::githubActions(QUrl("https://github.com/daviddoc/DOCAI/actions/runs/123#artifacts")) ||

@@ -33,6 +33,8 @@ def preparar():
  sha=git("rev-parse","HEAD")[:7] if c else ""
  if c and os.getenv("DOC_COMMIT",sha)[:7]!=sha:raise ValueError("Commit incorrecto")
  desc=v+" · compilación "+(str(c)+" · "+sha if c else "local")
+ for name in ("marked.js","marked-LICENSE.md"):
+  shutil.copyfile(root/"desktop/assets"/name,root/"android/assets"/name)
  for d in ["android","desktop"]:
   for p in (root/"shared").iterdir():shutil.copyfile(p,root/d/"assets"/p.name)
  write("desktop/assets/build.json",json.dumps(dict(version=v,compilacion=c,commit=sha,descripcion=desc),ensure_ascii=False))

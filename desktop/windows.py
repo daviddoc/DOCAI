@@ -1120,7 +1120,7 @@ class Window(QMainWindow):
             tool("swap-panels","Siguiente pestaña · Ctrl+Tab",lambda:s.cycle_web(1,n))
             tool("go-previous","Atrás",v.back)
             w.expandButton=tool("view-fullscreen","Ampliar o restaurar",lambda:s.focus_panel(n))
-            menu.addAction("Conversación completa en Markdown",lambda:s.export_all(n))
+            menu.addAction("Exportar conversación · Markdown o HTML",lambda:s.export_all(n))
             menu.addAction("Archivos y código…",lambda:s.files(n))
             menu.addAction("Solo esta IA",lambda:s.panel(n))
 
@@ -1385,13 +1385,74 @@ class Window(QMainWindow):
             if isinstance(x,str) and x.startswith("wait"):
                 progress.setLabelText(x[4:]+" mensajes")
                 QTimer.singleShot(280,poll);return
-            progress.reset();progress.deleteLater();stop()
-            if not x or not x[1]:return s.note("No se encontraron mensajes accesibles.")
-            if x[0] and QMessageBox.question(s,"Conversación parcial","Puede faltar algún mensaje. ¿Guardar lo recuperado?")!=QMessageBox.Yes:return
-            saveas(n+".md","# "+n+"\n\n"+x[1])
+            progress.reset();progress.deleteLater()
+            if not x:
+                stop();return s.note("No se encontraron mensajes accesibles.")
+            s.review_chat(page,n,key,stop)
         def poll():
-            if not progress.wasCanceled():page.runJavaScript("JSON.stringify("+asset("md-result.js").replace("DOC_KEY",key)+")",1,unpack(got))
+            if not progress.wasCanceled():
+                page.runJavaScript("(()=>{const s=window."+key+";return !s||s.error?0:s.done?s.count:'wait'+s.phase+' · '+s.count})()",1,got)
         page.runJavaScript("("+asset("conversation.js")+")('"+key+"')",1,lambda *_:poll())
+
+    def review_chat(s,page,n,key,stop):
+        dialog=QDialog(s)
+        dialog.setWindowTitle("Exportar conversación · "+n)
+        dialog.setWindowModality(Qt.WindowModal)
+        dialog.setAttribute(Qt.WA_DeleteOnClose)
+        dialog.resize(760,720)
+        layout=QVBoxLayout(dialog);layout.setContentsMargins(0,0,0,0)
+        profile=QWebEngineProfile()
+        preview=QWebEngineView(profile,dialog)
+        profile.setParent(dialog)
+        preview.page().setBackgroundColor(QColor("#191c20"))
+        layout.addWidget(preview)
+        timer=QTimer(dialog);timer.setSingleShot(True)
+        data=bytearray()
+        closed=False
+        def close(*_):
+            nonlocal closed
+            closed=True;timer.stop()
+            try:stop()
+            except RuntimeError:pass
+        def receive(chunk):
+            if closed:return
+            if chunk is False:return timer.start(100)
+            if not isinstance(chunk,list) or len(chunk)!=2:
+                dialog.reject();return s.note("La pestaña ha cambiado.")
+            preview.page().runJavaScript("receive("+json.dumps(chunk[0])+","+json.dumps(bool(chunk[1]))+")")
+            timer.start(0)
+        def handle(msg):
+            if closed:return
+            if not msg:return timer.start(180)
+            if msg[0]=="close":return dialog.reject()
+            if msg[0]=="get":
+                code="window."+key+"?.pull("+str(int(msg[1]))+","+str(int(msg[2]))+")"
+                try:page.runJavaScript("JSON.stringify("+code+")",1,unpack(receive))
+                except RuntimeError:dialog.reject()
+                return
+            if msg[0]!="save":return dialog.reject()
+            data.extend(base64.b64decode(msg[3]))
+            if not msg[4]:return timer.start(0)
+            if msg[5]:QMessageBox.information(dialog,"Adjuntos",f"No se pudieron incluir {msg[5]} recursos. Se conserva el texto.")
+            path=QFileDialog.getSaveFileName(dialog,"Guardar conversación",Path(msg[1]).name)[0]
+            if path:
+                f=QSaveFile(path)
+                if f.open(QIODevice.WriteOnly) and f.write(bytes(data))==len(data) and f.commit():
+                    dialog.accept();return s.note("Conversación guardada")
+                f.cancelWriting()
+            data.clear()
+            preview.page().runJavaScript("ready('No se pudo guardar. Elige otra ubicación.')" if path else "ready()")
+            timer.start(180)
+        def loaded(ok):
+            if closed:return
+            if not ok:return dialog.reject()
+            preview.page().runJavaScript("init("+json.dumps(n)+","+json.dumps(s.p.get("user","Maestro"))+")")
+            timer.start(40)
+        dialog.finished.connect(close)
+        timer.timeout.connect(lambda:preview.page().runJavaScript("JSON.stringify(next())",unpack(handle)))
+        preview.loadFinished.connect(loaded)
+        dialog.show()
+        preview.setHtml(asset("export.html").replace("/*MARKED*/",asset("marked.js")),QUrl("https://docai.invalid/"))
 
     def drop(s, n):
         s.order.remove(n)

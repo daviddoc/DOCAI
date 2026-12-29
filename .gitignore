@@ -20,3 +20,8 @@
 
 /desktop/pruebas/**/*.png
 /*/native/llama.cpp/tools/mtmd/tests/test-1-positive.png
+
+/android/assets/marked.js
+/android/assets/marked-LICENSE.md
+/android/assets/export.html
+/desktop/assets/export.html

@@ -141,6 +141,77 @@ void fileList(Str id){
         });
     });
 }
+void reviewChat(QPointer<QWebEngineView> view, Str id, Str key) {
+    auto dialog=new QDialog(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowModality(Qt::WindowModal);
+    dialog->setWindowTitle("Exportar conversación · "+id);
+    dialog->resize(760,720);
+    auto layout=new QVBoxLayout(dialog);
+    layout->setContentsMargins(0,0,0,0);
+    auto profile=new QWebEngineProfile;
+    QPointer<QWebEngineView> preview=new QWebEngineView(profile,dialog);
+    profile->setParent(dialog); // Destroy the page before its profile.
+    layout->addWidget(preview);
+    preview->page()->setBackgroundColor(QColor("#191c20"));
+    auto bytes=std::make_shared<QByteArray>();
+    QPointer<QTimer> timer=new QTimer(dialog);
+    timer->setSingleShot(true);
+    connect(dialog,&QDialog::finished,this,[=]{
+        if(view)view->page()->runJavaScript("window."+key+"?.cancel?.();delete window."+key,1);
+        timer->stop();
+    });
+    connect(timer,&QTimer::timeout,preview,[=]{
+        preview->page()->runJavaScript("JSON.stringify(next())",[=](QVariant result){
+            if(!timer||!preview||!dialog->isVisible())return;
+            auto msg=QJsonDocument::fromJson(result.toString().toUtf8()).array();
+            if(msg.isEmpty()){
+                if(result.toString().isEmpty()){dialog->reject();note("Vista previa no disponible.");return;}
+                timer->start(180);return;
+            }
+            auto op=msg.at(0).toString();
+            if(op=="close"){dialog->reject();return;}
+            if(op=="get"&&view){
+                auto cmd="window."+key+"?.pull("+Str::number(msg.at(1).toInt())+","+Str::number(msg.at(2).toInt())+")";
+                view->page()->runJavaScript("JSON.stringify("+cmd+")",1,[=](QVariant part){
+                    if(!timer||!preview||!dialog->isVisible())return;
+                    if(part.toString()=="false"){timer->start(100);return;}
+                    auto chunk=QJsonDocument::fromJson(part.toString().toUtf8()).array();
+                    if(chunk.size()!=2){dialog->reject();note("La pestaña ha cambiado.");return;}
+                    preview->page()->runJavaScript("receive("+js(chunk[0].toString())+","+(chunk[1].toBool()?"true":"false")+")");
+                    timer->start(0);
+                });
+                return;
+            }
+            if(op!="save"){dialog->reject();return;}
+            bytes->append(QByteArray::fromBase64(msg.at(3).toString().toLatin1()));
+            if(!msg.at(4).toBool()){timer->start(0);return;}
+            if(key=="docTest"&&qApp->arguments().contains("--test-export")){
+                const auto text=QString::fromUtf8(*bytes);
+                const bool valid=text.startsWith("---\n")&&text.contains("mensajes: 2")&&text.contains("Pregunta")&&text.contains("Título");
+                dialog->accept();qApp->exit(valid?0:43);return;
+            }
+            auto name=QFileInfo(msg.at(1).toString()).fileName();
+            int missing=msg.at(5).toInt();
+            if(missing)QMessageBox::information(dialog,"Adjuntos",Str("No se pudieron incluir %1 recursos. Se conserva el texto.").arg(missing));
+            auto path=QFileDialog::getSaveFileName(dialog,"Guardar conversación",name);
+            if(!path.isEmpty()&&save(path,*bytes)){dialog->accept();note("Conversación guardada");return;}
+            bytes->clear();
+            preview->page()->runJavaScript(path.isEmpty()?"ready()":"ready('No se pudo guardar. Elige otra ubicación.')");
+            timer->start(180);
+        });
+    });
+    connect(preview,&QWebEngineView::loadFinished,dialog,[=](bool ok){
+        if(!ok){dialog->reject();return;}
+        preview->page()->runJavaScript("init("+js(id)+","+js(pref("user","Maestro"))+")");
+        if(key=="docTest"&&qApp->arguments().contains("--test-export"))
+            preview->page()->runJavaScript("const testSave=setInterval(()=>{let b=document.querySelector('#save');if(!b.disabled){clearInterval(testSave);b.click()}},100);");
+        timer->start(40);
+    });
+    dialog->show();
+    preview->setHtml(txt("export.html").replace("/*MARKED*/",txt("marked.js")),QUrl("https://docai.invalid/"));
+}
+
 void exportAll(Str id){
     if((id=="_local"||id.isEmpty())&&!chat.isEmpty()){exportText(transcript(true));return;}
     QPointer<QWebEngineView> view=tabs.value(id);if(!view)return;
@@ -152,14 +223,13 @@ void exportAll(Str id){
     connect(d,&QProgressDialog::canceled,this,cleanup);
     connect(timer,&QTimer::timeout,d,[=]{
         if(!view){cleanup();return;}
-        view->page()->runJavaScript(txt("md-result.js").replace("DOC_KEY",key),1,[=](QVariant value){
+        view->page()->runJavaScript("(()=>{const s=window."+key+";return !s||s.error?0:s.done?s.count:'wait'+s.phase+' · '+s.count})()",1,[=](QVariant value){
             if(!d||d->wasCanceled())return;
             if(value.toString().startsWith("wait")){d->setLabelText(value.toString().mid(4)+" mensajes");timer->start(300);return;}
-            d->hide();cleanup();
-            auto r=value.toList();
-            if(r.size()!=2||r[1].toString().isEmpty()){note("No se encontraron mensajes accesibles.");return;}
-            if(r.first().toBool()&&!confirm("Puede faltar algún mensaje. ¿Guardar lo recuperado?"))return;
-            exportText("# "+id+"\n\n"+r.last().toString());
+            d->hide();
+            if(!value.toInt()||!view){cleanup();note("No se encontraron mensajes accesibles.");return;}
+            d->deleteLater();
+            reviewChat(view,id,key);
         });
     });
     view->page()->runJavaScript("("+txt("conversation.js")+")('"+key+"')",1);
