@@ -14,9 +14,18 @@ with tempfile.TemporaryDirectory() as root:
  page.runJavaScript(w.asset("files.js")+"\n;window.__docaiListFiles();JSON.stringify([location.href,window.__docaiSelectFile(0)])",1,results.append)
  QTest.qWait(400)
  print(results,file=sys.__stdout__,flush=True);assert w.json.loads(results[0])[1][2]==doc
- w.saveas=lambda name,text:results.append(text)
- s.export_all("ChatGPT");QTest.qWait(7900)
- assert len(results)==2 and "Pregunta" in results[-1] and "Respuesta" in results[-1],repr(results)
+ target=w.data/'chat.md'
+ w.QFileDialog.getSaveFileName=lambda *args:(str(target),"")
+ s.export_all("ChatGPT")
+ for _ in range(250):
+  QTest.qWait(100)
+  if target.exists():break
+  for dialog in app.topLevelWidgets():
+   if isinstance(dialog,w.QDialog) and dialog.isVisible() and dialog.windowTitle().startswith("Exportar conversación"):
+    dialog.findChild(w.QWebEngineView).page().runJavaScript("document.querySelector('#save')?.click()")
+ assert target.exists(),"La exportación no ha generado el archivo"
+ results.append(target.read_text(encoding="utf-8"))
+ assert len(results)==2 and "Pregunta" in results[-1] and "Respuesta" in results[-1] and doc in results[-1],repr(results)
  w.QFileDialog.getSaveFileName=lambda parent,title,name:(str(w.data/name),"")
  w.finished_path=lambda p:results.append(p)
  page.runJavaScript("""(()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([%s],{type:"text/plain"}));a.download="archivo.txt";a.click()})()"""%w.json.dumps(doc))
