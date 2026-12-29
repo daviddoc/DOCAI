@@ -10,4 +10,4 @@ cmake --build build/core --target mtmd docai_template -j "${JOBS:-3}"
 bash worker.sh
 bash gui.sh
 cp -r assets build/
-cp docai.svg build/
+cp docai.svg docai.png build/

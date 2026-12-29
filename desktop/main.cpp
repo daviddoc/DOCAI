@@ -303,7 +303,7 @@ struct App : QMainWindow {
         setWindowTitle("DOC.AI");
         setMinimumSize(920, 620);
         resize(1260, 810);
-        setWindowIcon(QIcon(bin + "/../docai.svg"));
+        setWindowIcon(qApp->windowIcon());
         setAcceptDrops(true);
         Str group;
         for (auto s : txt("catalogo.txt").split('\n', Qt::SkipEmptyParts)) {
@@ -416,30 +416,9 @@ struct App : QMainWindow {
         key("Ctrl+Shift+Space", [this] { floating(); });
         key("Ctrl+Shift+P", [this] { prompts(); });
         key("F11", [this] { isFullScreen() ? showNormal() : showFullScreen(); });
-        auto tray = new QSystemTrayIcon(windowIcon(), this);
-        auto ctx = new QMenu(this);
-        ctx->addAction("Abrir DOC.AI", this, [this] {
-            showNormal();
-            raise();
-            activateWindow();
-        });
-        ctx->addAction("Consulta rápida", this, [this] { floating(); });
-        ctx->addAction("Salir", this, &QWidget::close);
-        tray->setToolTip("DOC.AI · "+buildInfo()["descripcion"].toString());
         updateBanner=btn("",[this]{checkUpdates(true,true);});
         statusBar()->addPermanentWidget(updateBanner);updateBanner->hide();
         if(!qApp->arguments().filter("--test-").size())QTimer::singleShot(2000,this,[this]{checkUpdates(false);});
-        tray->setContextMenu(ctx);
-        if (QSystemTrayIcon::isSystemTrayAvailable()) {
-            tray->show();
-            connect(tray, &QSystemTrayIcon::activated, this, [this](auto why) {
-                if (why == QSystemTrayIcon::Trigger) {
-                    showNormal();
-                    raise();
-                    activateWindow();
-                }
-            });
-        }
         idle.setSingleShot(true);
         connect(&idle, &QTimer::timeout, this, [this] { releaseEngine(); });
         engine.setProgram(bin + "/docai-engine");
@@ -483,15 +462,6 @@ struct App : QMainWindow {
     void preserve() {
         if (editor && !chat.isEmpty())
             sql("update chats set draft=? where id=?", {editor->toPlainText(), chat});
-    }
-    void changeEvent(QEvent *e) override {
-        QMainWindow::changeEvent(e);
-        if (e->type() == QEvent::WindowStateChange && isMinimized() && pref("tray") == "1" &&
-            QSystemTrayIcon::isSystemTrayAvailable())
-            QTimer::singleShot(0, this, [this] {
-                if (isMinimized())
-                    hide();
-            });
     }
     void closeEvent(QCloseEvent *e) override {
         preserve();
@@ -1976,7 +1946,6 @@ struct App : QMainWindow {
         spin("max", "Pestañas abiertas", 8, 1, 24);
 
         toggle("resumeLocal","Reabrir el último chat si estaba visible al salir",true);
-        toggle("tray", "Ocultar en la bandeja al minimizar");
         f=page("Datos");
         auto agentsBar=row();
         agentsBar->addWidget(btn("Importar…",[&]{d.reject();cardPicker();}));
@@ -2170,6 +2139,18 @@ struct App : QMainWindow {
     }
 };
 int main(int argc, char **argv) {
+    // Pedir los diálogos al portal de la sesión, también en KDE. Si no
+    // existe el portal, Qt utiliza su selector convencional. No se modifica
+    // la configuración global de Plasma, DOCFiles ni otros programas.
+    bool testMode=false, portalTest=false;
+    for(int i=1;i<argc;++i){
+        auto arg=QByteArray(argv[i]);
+        if(arg.startsWith("--test-"))testMode=true;
+        if(arg=="--test-filepicker")portalTest=true;
+    }
+    if(portalTest || (!testMode && !qEnvironmentVariableIsEmpty("DBUS_SESSION_BUS_ADDRESS") &&
+        (!qEnvironmentVariableIsEmpty("DISPLAY") || !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"))))
+        qputenv("QT_QPA_PLATFORMTHEME","xdgdesktopportal");
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication app(argc, argv);
     if (app.arguments().filter("--test-").size())
@@ -2184,6 +2165,7 @@ int main(int argc, char **argv) {
     app.setStyle("Fusion");
     bin = app.applicationDirPath();
     assets = bin + "/../assets/";
+    app.setWindowIcon(QIcon(bin + "/../docai.png"));
     app.setApplicationVersion(parse(txt("build.json"))["version"].toString());
     dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(dir);
@@ -2241,6 +2223,21 @@ int main(int argc, char **argv) {
     if(app.arguments().contains("--test-backup")){
         try{int agents=0,photos=0;for(auto v:App::readBackup(app.arguments().last())){auto o=v.toObject();if(!o["userProfile"].toBool())++agents;if(!o["photo"].toString().isEmpty())++photos;}
           qInfo()<<"Agentes"<<agents<<"Fotos"<<photos;return agents?0:1;}catch(...){return 2;}
+    }
+    if(portalTest){
+        QWidget parent;parent.show();
+        // El complemento consulta la versión del portal de forma asíncrona.
+        QEventLoop ready;QTimer::singleShot(300,&ready,&QEventLoop::quit);ready.exec();
+        const auto open=QFileDialog::getOpenFileName(&parent,"Abrir modelo",QDir::homePath(),"GGUF (*.gguf)");
+        const auto saved=QFileDialog::getSaveFileName(&parent,"Guardar conversación",QDir::homePath()+"/chat.md","Markdown (*.md)");
+        const auto cancelled=QFileDialog::getOpenFileName(&parent,"Cancelar");
+        struct ProbePage:QWebEnginePage {using QWebEnginePage::chooseFiles;};
+        QWebEngineView web;auto page=new ProbePage;page->setParent(&web);web.setPage(page);
+        const auto files=page->chooseFiles(QWebEnginePage::FileSelectOpenMultiple,{},{"text/plain"});
+        qInfo()<<"Selector portal"<<open<<saved<<cancelled<<files;
+        auto home=QDir::homePath();
+        return open==home+"/docai-portal-model.gguf" && saved==home+"/docai-portal-chat.md"
+            && cancelled.isEmpty() && files==QStringList{home+"/docai-portal-a.txt",home+"/docai-portal-b.txt"}?0:1;
     }
     App w;
     if(app.arguments().contains("--test-export")){

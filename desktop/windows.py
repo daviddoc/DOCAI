@@ -291,7 +291,7 @@ class Window(QMainWindow):
         s.sources=[]
         s.code_blocks=[]
         s.last_render=0
-        s.setWindowIcon(QIcon(str(base / "docai.svg")))
+        s.setWindowIcon(QIcon(str(base / "docai.png")))
         s.path = data / "docai.json"
         s.d = (
             json.loads(s.path.read_text("utf8"))
@@ -1904,6 +1904,7 @@ class Window(QMainWindow):
 def init():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+    app.setWindowIcon(QIcon(str(base / "docai.png")))
     from PySide6.QtGui import QFontDatabase,QFont
     families=QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(str(base/"assets"/"publicsans.ttf")))
     if families:app.setFont(QFont(families[0],10))

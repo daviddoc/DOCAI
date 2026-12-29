@@ -1,5 +1,11 @@
 # DOC.AI Desktop 0.21.1 para Linux x86-64
 
+## Selector de archivos de Linux
+
+DOC.AI utiliza XDG Desktop Portal para abrir, subir y guardar archivos. Si has activado «Otros programas» en los ajustes de DOCFiles, se utilizará el selector que hayas configurado en el portal de escritorio. Hace falta xdg-desktop-portal 1.20.1 o posterior para DOCFiles. Si no hay portal disponible, Qt utiliza su selector normal. La AppImage incluye el complemento de Qt para el portal; la edición nativa necesita el complemento de la distribución (por ejemplo, qt6-qpa-plugins). La aplicación no cambia el gestor de archivos predeterminado ni las preferencias de otros programas.
+
+DOC.AI se minimiza en la barra de tareas y no utiliza la bandeja del sistema.
+
 ## Vista dividida y diseño en 0.21.1
 
 En Repositorios encontrarás GitHub · daviddoc. La barra superior reúne Vista, la consulta, Prompts, Enviar y Descargas. El envío pide confirmación y excluye GitHub y los paneles ocultos. El tema inicial utiliza la paleta de KDE Breeze Dark y los iconos SVG de Breeze incluidos en assets. Las preferencias de color se mantienen.

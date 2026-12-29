@@ -13,6 +13,10 @@
 
 ### Mejoras
 
+- Linux usa el selector de archivos de XDG Desktop Portal, compatible con DOCFiles cuando está configurado como selector del escritorio, también en AppImage.
+- Nuevos iconos Android y escritorio, con degradado violeta en Linux y Windows.
+- DOC.AI no utiliza la bandeja del sistema; al minimizar permanece en la barra de tareas.
+
 - En Linux y Windows, las ventanas emergentes de GitHub Actions permiten abrir la misma página en el navegador para descargar los artefactos con tu sesión habitual.
 
 - Android, Windows y Linux comparten numeración, catálogo y extractor Markdown.

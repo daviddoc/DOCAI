@@ -31,3 +31,7 @@ for test in workspace export sidebar;do
  echo "Prueba de $test en AppImage"
  HOME=$(mktemp -d) timeout 90 "$T/docai.AppImage" --appimage-extract-and-run --test-"$test"
 done
+
+# Solicitudes de abrir, guardar, cancelar y adjuntar a una web por el portal.
+bash pruebas/test_portal.sh "$T/native"
+bash pruebas/test_portal.sh "$T/docai.AppImage" --appimage-extract-and-run
