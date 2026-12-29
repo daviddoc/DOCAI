@@ -9,6 +9,8 @@
 
 ### Mejoras
 
+- En Linux y Windows, las ventanas emergentes de GitHub Actions permiten abrir la misma página en el navegador para descargar los artefactos con tu sesión habitual.
+
 - Android, Windows y Linux comparten numeración, catálogo y extractor Markdown.
 - En Linux puedes escoger el motor de inferencia en Ajustes → Chat y GPU.
 

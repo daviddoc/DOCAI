@@ -799,6 +799,11 @@ struct App : QMainWindow {
             nav();
     }
 #include "downloads.inc"
+    static bool githubActions(const QUrl &u) {
+        static const QRegularExpression path("^/[^/]+/[^/]+/actions(?:/|$)");
+        return u.isValid() && u.scheme()=="https" && u.host()=="github.com"
+            && u.userInfo().isEmpty() && u.port(443)==443 && path.match(u.path()).hasMatch();
+    }
     void setup(QWebEngineView *v, Str id) {
         v->page()->setBackgroundColor(pref("dark:"+id,"1")=="1"?QColor("#101010"):QColor("#ffffff"));
         v->settings()->setAttribute(QWebEngineSettings::ForceDarkMode, pref("dark:" + id, "1") == "1");
@@ -808,15 +813,30 @@ struct App : QMainWindow {
         connect(v->page(), &QWebEnginePage::newWindowRequested, v, [=](QWebEngineNewWindowRequest &r) {
             if (!r.isUserInitiated())
                 return;
-            auto pop = new QWebEngineView(profiles[id], this);
-            pop->setWindowFlags(Qt::Window);
-            pop->setAttribute(Qt::WA_DeleteOnClose);
-            pop->resize(900, 690);
-            pop->setWindowTitle(id);
-            connect(pop->page(), &QWebEnginePage::windowCloseRequested, pop, &QWidget::close);
-            connect(pop, &QWebEngineView::urlChanged, pop,
-                    [=](QUrl u) { pop->setWindowTitle(id + "   ·   " + u.host()); });
-            pop->show();
+            auto window = new QWidget(this, Qt::Window);
+            window->setAttribute(Qt::WA_DeleteOnClose);
+            window->resize(900, 690);
+            window->setWindowTitle(id);
+            auto layout = new QVBoxLayout(window);
+            layout->setContentsMargins(0,0,0,0);
+            layout->setSpacing(0);
+            auto browser = new QPushButton("GitHub Actions · Abrir en el navegador");
+            browser->setToolTip("Para descargar artefactos, inicia sesión en GitHub en tu navegador.");
+            browser->hide();
+            layout->addWidget(browser);
+            auto pop = new QWebEngineView(profiles[id], window);
+            layout->addWidget(pop,1);
+            connect(pop->page(), &QWebEnginePage::windowCloseRequested, window, &QWidget::close);
+            connect(pop, &QWebEngineView::urlChanged, window, [=](QUrl u) {
+                window->setWindowTitle(id + "   ·   " + u.host());
+                browser->setVisible(githubActions(u));
+            });
+            connect(browser,&QPushButton::clicked,window,[=]{
+                const auto u=pop->url();
+                if(githubActions(u) && !QDesktopServices::openUrl(u))
+                    warn("No se pudo abrir el navegador predeterminado.");
+            });
+            window->show();
             r.openIn(pop->page());
         });
     }
@@ -2241,6 +2261,9 @@ int main(int argc, char **argv) {
         QTimer::singleShot(12000,&app,[&]{app.exit(44);});return app.exec();
     }
     if(app.arguments().contains("--test-workspace")){
+        if(!App::githubActions(QUrl("https://github.com/daviddoc/DOCAI/actions/runs/123#artifacts")) ||
+           App::githubActions(QUrl("https://github.com.example.org/a/b/actions/runs/123")) ||
+           App::githubActions(QUrl("https://github.com/login/oauth/authorize")))return 40;
         w.resize(1024,680);w.show();
         auto shot=[&](Str n){
             app.processEvents();app.processEvents();

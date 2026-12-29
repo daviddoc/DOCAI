@@ -238,17 +238,41 @@ def finished_path(path):
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):QMessageBox.warning(None,"DOC.AI","No se pudo abrir el archivo.")
 
 
+def github_actions(url):
+    parts = url.path().split("/")
+    return (url.isValid() and url.scheme() == "https" and url.host() == "github.com"
+            and not url.userInfo() and url.port(443) == 443
+            and len(parts) >= 4 and bool(parts[1]) and bool(parts[2]) and parts[3] == "actions")
+
+
 class Page(QWebEnginePage):
     def createWindow(self, t):
-        w = QWebEngineView(self.profile(), None)
+        w = QWidget()
         w.setAttribute(Qt.WA_DeleteOnClose)
-        w.page().windowCloseRequested.connect(w.close)
-        w.urlChanged.connect(lambda u: w.setWindowTitle(u.host()))
+        layout = QVBoxLayout(w)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        button = QPushButton("GitHub Actions · Abrir en el navegador")
+        button.setToolTip("Para descargar artefactos, inicia sesión en GitHub en tu navegador.")
+        button.hide()
+        layout.addWidget(button)
+        view = QWebEngineView(self.profile(), w)
+        layout.addWidget(view, 1)
+        def changed(url):
+            w.setWindowTitle(url.host())
+            button.setVisible(github_actions(url))
+        def external():
+            url = view.url()
+            if github_actions(url) and not QDesktopServices.openUrl(url):
+                QMessageBox.warning(w, "DOC.AI", "No se pudo abrir el navegador predeterminado.")
+        button.clicked.connect(external)
+        view.page().windowCloseRequested.connect(w.close)
+        view.urlChanged.connect(changed)
         w.resize(780, 760)
         w.show()
         popups.append(w)
         w.destroyed.connect(lambda: popups.remove(w))
-        return w.page()
+        return view.page()
 
 
 popups = []

@@ -4,6 +4,9 @@ from pathlib import Path
 import tempfile,sys
 w.data=Path(tempfile.mkdtemp())
 app=w.init()
+assert w.github_actions(w.QUrl("https://github.com/daviddoc/DOCAI/actions/runs/123#artifacts"))
+assert not w.github_actions(w.QUrl("https://github.com.example.org/a/b/actions/runs/123"))
+assert not w.github_actions(w.QUrl("https://github.com/login/oauth/authorize"))
 w.QWebEngineView.load=lambda v,u:v.setHtml('<h1>Prueba</h1><pre><code class="language-python">print(1)</code></pre>')
 s=w.Window();s.show()
 def shot(name):
