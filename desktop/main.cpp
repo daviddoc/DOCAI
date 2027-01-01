@@ -774,12 +774,50 @@ struct App : QMainWindow {
         return u.isValid() && u.scheme()=="https" && u.host()=="github.com"
             && u.userInfo().isEmpty() && u.port(443)==443 && path.match(u.path()).hasMatch();
     }
+    static bool artifactUrl(const QUrl &u){
+        static const QRegularExpression path("^/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:actions/runs/[0-9]+|suites/[0-9]+|actions)/artifacts/[0-9]+/?$");
+        return u.isValid() && u.scheme()=="https" && u.host()=="github.com" && u.port(443)==443
+            && u.userInfo().isEmpty() && path.match(u.path(QUrl::FullyEncoded)).hasMatch();
+    }
+    void artifacts(QWebEngineView *view){
+        QPointer<QWebEngineView> v=view;
+        const auto address=v->url();
+        if(!githubActions(address))return;
+        v->page()->runJavaScript(txt("artifacts.js"),1,[v,address](const QVariant &result){
+            if(!v||v->url()!=address)return;
+            QStringList labels;QList<QUrl> links;
+            for(const auto &item:result.toList()){
+                const auto row=item.toList();
+                const QUrl u(row.value(0).toString(),QUrl::StrictMode);
+                if(!artifactUrl(u)||links.contains(u))continue;
+                links<<u;
+                labels<<row.value(1).toString().left(120)+" · "+u.path().section('/',-1,-1,QString::SectionSkipEmpty);
+            }
+            if(links.isEmpty()){
+                QMessageBox::information(v,"GitHub Actions","No hay artefactos enlazados. Abre una ejecución y comprueba la sesión y los permisos.");return;
+            }
+            bool ok=false;
+            auto choice=QInputDialog::getItem(v,"GitHub Actions","Descargar artefacto",labels,0,false,&ok);
+            int i=labels.indexOf(choice);
+            if(ok&&i>=0&&v&&v->url()==address)v->page()->download(links[i],artifactName(choice));
+        });
+    }
+    static Str artifactName(Str name){
+        name.replace(QRegularExpression("[^A-Za-z0-9áéíóúÁÉÍÓÚñÑ_. -]"),"_");
+        return "GitHub-"+name.left(150)+".zip";
+    }
+    void presentation(QWebEngineView *v,Str id){
+        const bool plain=pref("compatible:"+id)=="1";
+        const bool dark=!plain&&pref("dark:"+id,"1")=="1";
+        v->page()->setBackgroundColor(dark?QColor("#101010"):QColor("#ffffff"));
+        v->settings()->setAttribute(QWebEngineSettings::ForceDarkMode,dark);
+        v->setZoomFactor(plain?1.:pref("zoom:"+id,"1").toDouble());
+    }
     void setup(QWebEngineView *v, Str id) {
-        v->page()->setBackgroundColor(pref("dark:"+id,"1")=="1"?QColor("#101010"):QColor("#ffffff"));
-        v->settings()->setAttribute(QWebEngineSettings::ForceDarkMode, pref("dark:" + id, "1") == "1");
+        presentation(v,id);
         v->settings()->setAttribute(QWebEngineSettings::LocalContentCanAccessFileUrls, false);
         v->settings()->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls, false);
-        v->setZoomFactor(pref("zoom:" + id, "1").toDouble());
+
         connect(v->page(), &QWebEnginePage::newWindowRequested, v, [=](QWebEngineNewWindowRequest &r) {
             if (!r.isUserInitiated())
                 return;
@@ -790,16 +828,21 @@ struct App : QMainWindow {
             auto layout = new QVBoxLayout(window);
             layout->setContentsMargins(0,0,0,0);
             layout->setSpacing(0);
-            auto browser = new QPushButton("GitHub Actions · Abrir en el navegador");
+            auto tools=new QWidget(window);
+            auto bar=new QHBoxLayout(tools);bar->setContentsMargins(4,4,4,4);
+            auto choose=new QPushButton("Descargar artefacto…");
+            auto browser = new QPushButton("Abrir en navegador");
+            bar->addWidget(choose);bar->addWidget(browser);bar->addStretch();
+            auto progress=label("");progress->setObjectName("transferStatus");progress->setWordWrap(true);progress->hide();
             browser->setToolTip("Para descargar artefactos, inicia sesión en GitHub en tu navegador.");
-            browser->hide();
-            layout->addWidget(browser);
+            tools->hide();layout->addWidget(tools);layout->addWidget(progress);
             auto pop = new QWebEngineView(profiles[id], window);
             layout->addWidget(pop,1);
+            connect(choose,&QPushButton::clicked,pop,[=]{artifacts(pop);});
             connect(pop->page(), &QWebEnginePage::windowCloseRequested, window, &QWidget::close);
             connect(pop, &QWebEngineView::urlChanged, window, [=](QUrl u) {
                 window->setWindowTitle(id + "   ·   " + u.host());
-                browser->setVisible(githubActions(u));
+                tools->setVisible(githubActions(u));
             });
             connect(browser,&QPushButton::clicked,window,[=]{
                 const auto u=pop->url();
@@ -939,21 +982,30 @@ struct App : QMainWindow {
             }
             top->addWidget(icon(0xe5d4, "Opciones", [=] {
                 QMenu m;
+                if(githubActions(v->url()))m.addAction("Descargar artefacto de GitHub…",[=]{artifacts(v);});
                 m.addAction("Archivos y código…",[=]{fileList(id);});
                 m.addAction("Exportar conversación · Markdown o HTML",[=]{exportAll(id);});
                 m.addAction("Comparar con un agente local…",[=]{pickMixed(id);});
                 m.addSeparator();
                 m.addAction("Recargar",[=]{v->reload();});
+                bool plain=pref("compatible:"+id)=="1";
+                m.addAction(plain?"Desactivar modo de compatibilidad":"Modo de compatibilidad",[=]{
+                    put("compatible:"+id,plain?"0":"1");wake(id);presentation(v,id);
+                    scale->setText(Str::number(qRound(v->zoomFactor()*100))+" %");v->reload();
+                    note(plain?"Preferencias restauradas":"Compatibilidad · Zoom 100 %, tema original y sin suspensión automática");
+                });
+                if(!plain){
                 m.addAction("Aumentar zoom",[=]{zoom(.1);});
                 m.addAction("Restablecer zoom · "+scale->text(),[=]{zoom(0);});
                 m.addAction("Reducir zoom",[=]{zoom(-.1);});
+                }
                 m.addAction("Abrir solo esta IA", [=] { web({id}); });
                 m.addAction("Inicio", [=] { v->setUrl(QUrl(url(id))); });
                 m.addAction("Abrir en navegador externo", [=] {
                     if (v->url().scheme() == "https")
                         QDesktopServices::openUrl(v->url());
                 });
-                m.addAction("Activar o quitar modo oscuro", [=] {
+                if(!plain)m.addAction("Activar o quitar modo oscuro", [=] {
                     bool dark = !v->settings()->testAttribute(QWebEngineSettings::ForceDarkMode);
                     put("dark:" + id, dark ? "1" : "0");
                     v->page()->setBackgroundColor(pref("dark:"+id,"1")=="1"?QColor("#101010"):QColor("#ffffff"));
@@ -2265,6 +2317,14 @@ int main(int argc, char **argv) {
         };
         shot("home");w.web({"ChatGPT","Gemini"});shot("two");
         if(!w.workspace||w.workspace->count()!=2)return 31;
+        if(txt("artifacts.js").isEmpty()||!App::artifactUrl(QUrl("https://github.com/x/y/actions/runs/12/artifacts/34"))||
+           App::artifactUrl(QUrl("https://github.com.invalid/x/y/actions/runs/12/artifacts/34")))return 41;
+        auto tab=w.tabs.value("ChatGPT");
+        auto profile=tab->page()->profile();
+        const auto mode=pref("compatible:ChatGPT","0");
+        put("compatible:ChatGPT","1");w.presentation(tab,"ChatGPT");
+        if(tab->zoomFactor()!=1.||tab->settings()->testAttribute(QWebEngineSettings::ForceDarkMode)||tab->page()->profile()!=profile)return 42;
+        put("compatible:ChatGPT",mode);w.presentation(tab,"ChatGPT");
         if(!w.sendButton||w.sendButton->text()!="Enviar a 2"||w.sendButton->icon().isNull()||w.sendButton->mapTo(&w,QPoint()).y()>=50)return 36;
         w.expandPane("Gemini");if(!w.panes["ChatGPT"]->isHidden())return 32;
         w.expandPane("Gemini");w.workspace->setOrientation(Qt::Vertical);shot("vertical");

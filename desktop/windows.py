@@ -178,7 +178,7 @@ def identify_file(path):
     try:
         with path.open("rb") as f:h=f.read(12)
         if h[:4] in (b"RIFF",b"RF64",b"RIFX",b"BW64") and h[8:]==b"WAVE":return ".wav"
-        if h.startswith(b"PK\x03\x04"):
+        if h.startswith((b"PK\x03\x04",b"PK\x05\x06")):
             with zipfile.ZipFile(path) as z:
                 if "AndroidManifest.xml" in z.namelist():
                     with z.open("AndroidManifest.xml") as manifest:
@@ -245,6 +245,38 @@ def github_actions(url):
             and len(parts) >= 4 and bool(parts[1]) and bool(parts[2]) and parts[3] == "actions")
 
 
+def artifact_url(url):
+    return (url.isValid() and url.scheme()=="https" and url.host()=="github.com"
+            and not url.userInfo() and url.port(443)==443 and bool(re.fullmatch(
+                r"/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/(?:actions/runs/[0-9]+|suites/[0-9]+|actions)/artifacts/[0-9]+/?",
+                url.path(QUrl.FullyEncoded))))
+
+def choose_artifact(view):
+    address=view.url()
+    if not github_actions(address):return
+    def choose(rows):
+        if not valid_widget(view) or view.url()!=address:return
+        labels=[];links=[]
+        for href,title in rows or []:
+            url=QUrl(href,QUrl.StrictMode)
+            if not artifact_url(url) or url in links:continue
+            links.append(url)
+            labels.append(title[:120]+" · "+url.path().rstrip("/").split("/")[-1])
+        if not links:
+            QMessageBox.information(view,"GitHub Actions","No hay artefactos enlazados. Abre una ejecución y comprueba la sesión y los permisos.")
+            return
+        choice,ok=QInputDialog.getItem(view,"GitHub Actions","Descargar artefacto",labels,0,False)
+        if ok and choice in labels and valid_widget(view) and view.url()==address:
+            name=re.sub(r"[^A-Za-z0-9áéíóúÁÉÍÓÚñÑ_. -]","_",choice)[:150]
+            view.page().download(links[labels.index(choice)],"GitHub-"+name+".zip")
+    view.page().runJavaScript("JSON.stringify("+asset("artifacts.js")+")",1,unpack(choose))
+
+def valid_widget(widget):
+    if widget is None:return False
+    try:widget.objectName()
+    except RuntimeError:return False
+    return True
+
 class Page(QWebEnginePage):
     def createWindow(self, t):
         w = QWidget()
@@ -252,15 +284,27 @@ class Page(QWebEnginePage):
         layout = QVBoxLayout(w)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        button = QPushButton("GitHub Actions · Abrir en el navegador")
+        tools=QWidget(w)
+        bar=QHBoxLayout(tools)
+        bar.setContentsMargins(4,4,4,4)
+        choose=QPushButton("Descargar artefacto…")
+        button = QPushButton("Abrir en navegador")
+        bar.addWidget(choose);bar.addWidget(button);bar.addStretch()
+        status=QLabel()
+        status.setObjectName("transferStatus")
+        status.setWordWrap(True)
+        status.setTextFormat(Qt.PlainText)
+        status.hide()
         button.setToolTip("Para descargar artefactos, inicia sesión en GitHub en tu navegador.")
-        button.hide()
-        layout.addWidget(button)
+        tools.hide()
+        layout.addWidget(tools)
+        layout.addWidget(status)
         view = QWebEngineView(self.profile(), w)
         layout.addWidget(view, 1)
+        choose.clicked.connect(lambda:choose_artifact(view))
         def changed(url):
             w.setWindowTitle(url.host())
-            button.setVisible(github_actions(url))
+            tools.setVisible(github_actions(url))
         def external():
             url = view.url()
             if github_actions(url) and not QDesktopServices.openUrl(url):
@@ -1091,11 +1135,23 @@ class Window(QMainWindow):
                 s.refresh()
                 s.save()
 
+            def presentation():
+                plain=cfg.get("compatible",False)
+                force=not plain and cfg.get("dark",True)
+                v.page().setBackgroundColor(QColor("#101010" if force else "#ffffff"))
+                v.settings().setAttribute(QWebEngineSettings.WebAttribute.ForceDarkMode,force)
+                v.setZoomFactor(1 if plain else cfg.get("zoom",1))
+                compatibility.setText("Desactivar modo de compatibilidad" if plain else "Modo de compatibilidad")
+                for action in appearance:action.setVisible(not plain)
+
+            def compatible():
+                cfg["compatible"]=not cfg.get("compatible",False)
+                s.wake(n);presentation();s.save();v.reload()
+                s.note("Compatibilidad · Zoom 100 %, tema original y sin suspensión automática" if cfg["compatible"] else "Preferencias restauradas")
+
             def dark():
                 cfg["dark"] = not cfg.get("dark", True)
-                v.settings().setAttribute(
-                    QWebEngineSettings.WebAttribute.ForceDarkMode, cfg["dark"]
-                )
+                presentation()
                 s.save()
                 v.reload()
 
@@ -1129,13 +1185,14 @@ class Window(QMainWindow):
                 v.setZoomFactor(cfg["zoom"])
                 s.save()
 
-            menu.addAction("Reducir zoom",lambda:zoom(-0.1))
-            menu.addAction("Aumentar zoom",lambda:zoom(0.1))
+            appearance=[menu.actions()[1],menu.addAction("Reducir zoom",lambda:zoom(-0.1)),
+                        menu.addAction("Aumentar zoom",lambda:zoom(0.1))]
+            compatibility=menu.addAction("Modo de compatibilidad",compatible)
+            artifacts=menu.addAction("Descargar artefacto de GitHub…",lambda:choose_artifact(v))
+            artifacts.setVisible(False)
+            v.urlChanged.connect(lambda u:artifacts.setVisible(github_actions(u)))
             tool("window-close","Cerrar pestaña",lambda: s.drop(n))
-            v.settings().setAttribute(
-                QWebEngineSettings.WebAttribute.ForceDarkMode, cfg.get("dark", True)
-            )
-            v.setZoomFactor(cfg.get("zoom", 1))
+            presentation()
             v.load(QUrl("https://" + sites[n]))
             v.urlChanged.connect(
                 lambda u: menu.actions()[4].setText("Inicio   ·   " + u.host())
@@ -1165,11 +1222,27 @@ class Window(QMainWindow):
         d.exec();timer.stop();d.deleteLater()
 
     def download(s,r):
+        view=QWebEngineView.forPage(r.page()) if r.page() else None
+        parent=view.window() if view else s
+        status=parent.findChild(QLabel,"transferStatus")
+        def notify(message):
+            if valid_widget(status):
+                status.setText(message);status.show()
+        def progress():
+            total=r.totalBytes()
+            notify("Descargando · %.1f MiB"%(r.receivedBytes()/1048576)+(" de %.1f MiB"%(total/1048576) if total>0 else ""))
+        if status is not None:
+            r.receivedBytesChanged.connect(progress)
+            progress()
         folder=QTemporaryDir()
-        if not folder.isValid():r.cancel();return s.note("No se pudo crear el directorio temporal.")
+        if not folder.isValid():
+            r.cancel()
+            notify("No se pudo crear el directorio temporal.")
+            return s.note("No se pudo crear el directorio temporal.")
         name=suggest_file(r.suggestedFileName(),r.url().toString(),r.mimeType())
         name=re.sub(r'[\x00-\x1f<>:"/\\|?*\u202a-\u202e]',"_",name)[:190].strip(". ") or "Archivo.bin"
         r.setDownloadDirectory(folder.path());r.setDownloadFileName("payload")
+        expect_zip=artifact_url(r.url()) or name.lower().endswith(".zip") or r.mimeType()=="application/zip"
         origin=r.url().host() or "Archivo web"
         s.activeDownloads[r]=name;s.note("Descargando · "+name+"  ·  Ctrl+J")
         def done(state):
@@ -1177,13 +1250,16 @@ class Window(QMainWindow):
             s.activeDownloads.pop(r,None)
             def record(label):
                 s.p["downloads"]=([origin+" · "+label]+s.p.get("downloads",[]))[:30]
-                s.note(label)
+                notify(label);s.note(label)
             try:
                 if state!=QWebEngineDownloadRequest.DownloadCompleted:return record("Cancelada" if state==QWebEngineDownloadRequest.DownloadCancelled else r.interruptReasonString())
                 path=Path(folder.path())/"payload"
                 size=path.stat().st_size
                 if size==0 or (r.totalBytes()>0 and size!=r.totalBytes()):return record("Archivo vacío o incompleto")
                 ext=identify_file(path)
+                if expect_zip and ext not in (".zip",".apk"):
+                    return record("ZIP no válido · Comprueba la sesión, los permisos o la caducidad del enlace.")
+                notify("Descarga recibida · Elige dónde guardar")
                 if Path(name).suffix.lower() in (".apk",".wav") and ext!=Path(name).suffix.lower():return record("Formato incorrecto · "+name)
                 proposal=name
                 if weak_file(name):
@@ -1198,7 +1274,7 @@ class Window(QMainWindow):
                     stem=title or ("Archivo" if opaque_file(name) else Path(name).stem)
                     if suffix and suffix!=".bin":proposal=stem+suffix
                 while True:
-                    p=QFileDialog.getSaveFileName(s,f"Guardar · {origin} · {size:,} bytes",proposal)[0]
+                    p=QFileDialog.getSaveFileName(parent if valid_widget(parent) else s,f"Guardar · {origin} · {size:,} bytes",proposal)[0]
                     if not p:return record("Cancelada · "+name)
                     if Path(p).suffix.lower()==".apk" and ext!=".apk":record("No se reconoce un APK válido");continue
                     target=QSaveFile(p)
@@ -1516,7 +1592,7 @@ class Window(QMainWindow):
 
     def protected(s,n,p):
         return ((n in s.selected and s.stack.currentIndex()==1) or p.isVisible() or
-                p.isLoading() or p.recentlyAudible() or s.d["web"][n].get("pin"))
+                p.isLoading() or p.recentlyAudible() or s.d["web"][n].get("pin") or s.d["web"][n].get("compatible"))
 
     def freeze_tabs(s):
         state=QWebEnginePage.LifecycleState

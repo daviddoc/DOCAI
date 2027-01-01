@@ -34,7 +34,7 @@ void freezeTabs() {
     for(auto id:tabs.keys()){
         auto p=tabs[id]->page();
         if(p->lifecycleState()==State::Discarded)continue;
-        if(visible.contains(id)||pref("pin:"+id)=="1"||p->isVisible()||p->recentlyAudible()||p->isLoading()||(!minutes&&!sleep)){
+        if(visible.contains(id)||pref("pin:"+id)=="1"||pref("compatible:"+id)=="1"||p->isVisible()||p->recentlyAudible()||p->isLoading()||(!minutes&&!sleep)){
             wake(id);continue;
         }
         if(!inactive.contains(id))inactive[id]=now;
@@ -58,7 +58,7 @@ void freezeTabs() {
             self->probing.remove(id);
             if(!result.toBool()||self->inactive.value(id)!=stamp||self->visible.contains(id)||
                !self->tabs.contains(id)||self->tabs[id]->page()!=safe||safe->url()!=address||
-               safe->isVisible()||safe->isLoading()||safe->recentlyAudible()||pref("pin:"+id)=="1")return;
+               safe->isVisible()||safe->isLoading()||safe->recentlyAudible()||pref("pin:"+id)=="1"||pref("compatible:"+id)=="1")return;
             self->eligible.insert(id);
             if(discard&&safe->recommendedState()==State::Discarded)safe->setLifecycleState(State::Discarded);
             else if(freeze)safe->setLifecycleState(State::Frozen);

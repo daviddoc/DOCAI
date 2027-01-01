@@ -23,7 +23,7 @@
         QFile f(path);if(!f.open(QIODevice::ReadOnly))return {};
         auto h=f.read(12);f.close();
         if((h.startsWith("RIFF")||h.startsWith("RF64")||h.startsWith("RIFX")||h.startsWith("BW64"))&&h.mid(8,4)=="WAVE")return "wav";
-        if(h.startsWith("PK\003\004")){
+        if(h.startsWith("PK\003\004")||h.startsWith("PK\005\006")){
             unzFile zip=unzOpen64(QFile::encodeName(path).constData());
             if(!zip)return {};
             char b[4];bool apk=false;
@@ -73,10 +73,22 @@
         QTimer timer;connect(&timer,&QTimer::timeout,&d,update);timer.start(500);update();d.exec();
     }
     void download(QWebEngineDownloadRequest *d){
+        auto view=d->page()?QWebEngineView::forPage(d->page()):nullptr;
+        QPointer<QWidget> parent=view?view->window():this;
+        QPointer<QLabel> status=parent&&parent!=this?parent->findChild<QLabel*>("transferStatus"):nullptr;
+        if(status){
+            status->show();status->setText("Preparando descarga…");
+            connect(d,&QWebEngineDownloadRequest::receivedBytesChanged,status,[d,status]{
+                status->setText("Descargando · "+QLocale().formattedDataSize(d->receivedBytes())+
+                    (d->totalBytes()>0?" de "+QLocale().formattedDataSize(d->totalBytes()):Str()));
+            });
+        }
+        auto report=[=](Str text){if(status)status->setText(text);recordFile(text);};
         auto temp=QSharedPointer<QTemporaryDir>::create();
-        if(!temp->isValid()){d->cancel();note("No se pudo crear el directorio temporal.");return;}
+        if(!temp->isValid()){d->cancel();report("No se pudo crear el directorio temporal.");return;}
         auto name=suggestFile(d->downloadFileName(),d->url(),d->mimeType());
         name.replace(QRegularExpression("[\\\\/:*?\"<>|\\p{C}]"),"_");
+        const bool zip=artifactUrl(d->url())||name.endsWith(".zip",Qt::CaseInsensitive)||d->mimeType()=="application/zip";
         Str origin=d->url().host();if(origin.isEmpty())origin="Archivo web";
         d->setDownloadDirectory(temp->path());d->setDownloadFileName("payload");
         transfers[d]=name;note("Descargando · "+name+" · Ctrl+J");
@@ -84,7 +96,7 @@
         connect(d,&QWebEngineDownloadRequest::stateChanged,this,[=](auto st){
             if(st==QWebEngineDownloadRequest::DownloadCancelled||st==QWebEngineDownloadRequest::DownloadInterrupted){
                 temp->remove();
-                transfers.remove(d);recordFile(origin+" · "+(st==QWebEngineDownloadRequest::DownloadCancelled?"Cancelada":d->interruptReasonString()));return;
+                transfers.remove(d);report(origin+" · "+(st==QWebEngineDownloadRequest::DownloadCancelled?"Cancelada":d->interruptReasonString()));return;
             }
             if(st!=QWebEngineDownloadRequest::DownloadCompleted)return;
             transfers.remove(d);
@@ -93,9 +105,13 @@
                 auto cleanup=qScopeGuard([&]{temp->remove();});
                 Str src=temp->filePath("payload");
                 QFile input(src);
-                if(!input.open(QIODevice::ReadOnly)||input.size()<=0||(total>0&&input.size()!=total)){recordFile("Archivo vacío o incompleto · "+name);return;}
+                if(!input.open(QIODevice::ReadOnly)||input.size()<=0||(total>0&&input.size()!=total)){report("Archivo vacío o incompleto · "+name);return;}
                 auto ext=identifyFile(src),suffix=QFileInfo(name).suffix().toLower();
-                if((suffix=="apk"||suffix=="wav")&&ext!=suffix){recordFile("Formato incorrecto · "+name);return;}
+                if(zip&&ext!="zip"&&ext!="apk"){
+                    report("ZIP no válido · Comprueba la sesión, los permisos o la caducidad del enlace.");return;
+                }
+                if((suffix=="apk"||suffix=="wav")&&ext!=suffix){report("Formato incorrecto · "+name);return;}
+                if(status)status->setText("Descarga recibida · Elige dónde guardar");
                 Str proposal=name;
                 if(weakFile(name)){
                     auto bytes=input.peek(16384);auto text=Str::fromUtf8(bytes).trimmed();
@@ -109,8 +125,8 @@
                     if(!ext.isEmpty()&&ext!="bin")proposal=base+"."+ext;
                 }
                 while(true){
-                    auto dest=QFileDialog::getSaveFileName(this,"Guardar · "+origin+" · "+QLocale().formattedDataSize(input.size()),QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath(proposal));
-                    if(dest.isEmpty()){recordFile("Cancelada · "+name);return;}
+                    auto dest=QFileDialog::getSaveFileName(parent?parent.data():this,"Guardar · "+origin+" · "+QLocale().formattedDataSize(input.size()),QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath(proposal));
+                    if(dest.isEmpty()){report("Cancelada · "+name);return;}
                     if(dest.endsWith(".apk",Qt::CaseInsensitive)&&ext!="apk"){warn("No se reconoce un APK válido.");continue;}
                     QSaveFile out(dest);bool ok=input.seek(0)&&out.open(QIODevice::WriteOnly);
                     while(ok&&!input.atEnd()){
@@ -118,9 +134,9 @@
                         ok=!chunk.isEmpty()&&out.write(chunk)==chunk.size();
                     }
                     if(ok&&out.size()==input.size()&&out.commit()){
-                        recordFile(origin+" · Guardado · "+QFileInfo(dest).fileName());finishedFile(dest);return;
+                        report(origin+" · Guardado · "+QFileInfo(dest).fileName());finishedFile(dest);return;
                     }
-                    if(!confirm("No se pudo guardar el archivo. ¿Probar otro destino?")){recordFile("Error de escritura · "+name);return;}
+                    if(!confirm("No se pudo guardar el archivo. ¿Probar otro destino?")){report("Error de escritura · "+name);return;}
                 }
             });
         });

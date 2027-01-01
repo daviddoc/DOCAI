@@ -13,6 +13,10 @@
 
 ### Mejoras
 
+- En Linux y Windows puedes elegir un artefacto de GitHub Actions desde el menú de la pestaña o desde la ventana emergente. El guardado utiliza el perfil de esa página y comprueba la estructura del ZIP.
+- Las ventanas emergentes muestran el progreso y el resultado de la descarga. El selector de destino se abre en la ventana de origen.
+- El modo de compatibilidad de cada IA de escritorio usa el tema de la web y el zoom al 100 %, mantiene la sesión y evita la suspensión automática. Al desactivarlo recuperas el tema y el zoom anteriores.
+
 - Android coordina las descargas por pestaña y documento. Se pueden recibir hasta cuatro archivos por pestaña y se confirma el guardado de uno en uno.
 - El botón de descarga de los bloques de código vuelve a funcionar según la web. La exportación manual sigue en «Archivos y código de esta conversación».
 - En Android se admiten archivos de hasta 32 MiB desde marcos incrustados compatibles con el puente binario, también fuera de Gemini.
