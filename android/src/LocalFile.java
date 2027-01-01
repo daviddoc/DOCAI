@@ -34,18 +34,15 @@ final class LocalFile {
    if(via.equals("fetch")||via.equals("XHR")||via.equals("Blob")||via.equals("Web GET"))route=(binary?"ArrayBuffer · ":"Base64 · ")+via;
   }catch(Exception ignored){}
  }
- void start(String url,boolean image){
-  Main.Tab tab=owner.current;
-  if(tab==null||tab.w!=view||page==null)return;
+ void start(Main.Tab tab,String url,boolean image,String agent,Runnable finished){
   photo=image;
   mode=owner.prefs.getInt("downloadMode",0);
 
   boolean http=owner.https(url),same=DownloadOrigin.same(page,url);
   dest=http?url:null;received=mime;route=http?"Web GET":url.startsWith("blob:")?"Blob":"Datos";
   android.webkit.CookieManager cookies=http?Profiles.cookies(view):null;
-  String ua=view.getSettings().getUserAgentString();
-  job=owner.transfers.new Job(name,owner.transfers.repeat(tab,url,name,mime,image));
-  tab.downloads++;tab.revision++;
+  String ua=agent!=null&&!agent.isEmpty()?agent:view.getSettings().getUserAgentString();
+  job=owner.transfers.new Job(name,owner.transfers.repeat(tab,url,name,mime,image),tab);
   new Thread(()->{
    job.worker=Thread.currentThread();
    boolean ok=false;
@@ -69,13 +66,15 @@ final class LocalFile {
      try{webRead(url,false);}
      catch(IOException failure){
       job.check();
-      if(publishing||job.bytes>0||mode==1&&http)throw failure;
+      if(publishing||job.bytes>0||http&&(mode==1||status>=400||status==206))throw failure;
       if(photo)webRead(url,true);
       else if(http)owner.authenticated(this,url,ua,cookies,name,mime);
       else throw failure;
      }
     }
-    offer();ok=true;
+    try{owner.files.saveDialog.acquire();}
+    catch(InterruptedException e){Thread.currentThread().interrupt();throw new InterruptedIOException();}
+    try{offer();ok=true;}finally{owner.files.saveDialog.release();}
    }catch(Exception e){
     if(!job.cancelled){
      String detail=e instanceof Problem?e.getMessage():photo?"No se pudo leer la imagen.":"No se pudo guardar. Comprueba la red y el espacio disponible.";
@@ -96,12 +95,13 @@ final class LocalFile {
      });
     }
    }finally{
+    if(frame!=null&&frame.reading==this)frame.reading=null;
     if(staged!=null&&!shared){staged.delete();staged.getParentFile().delete();}
     if(ok||job.cancelled)record(ok?"Completada":"Cancelada");
     owner.binaryPipe.release(this);
     job.finish(ok);
     owner.runOnUiThread(()->{
-     if(tab.downloads>0)tab.downloads--;
+     finished.run();
      if(!owner.isDestroyed()&&tab.w==view&&page.equals(view.getUrl()))view.evaluateJavascript(key+"?.cancel?.();delete "+key,null);
     });
    }
@@ -116,7 +116,7 @@ final class LocalFile {
   route=binary?"ArrayBuffer":"Base64";phase("Lectura web");
   if(url.startsWith("blob:")&&!DownloadOrigin.same(page,url.substring(5))){
    route=url.startsWith("blob:null/")?"Blob aislado":"Blob externo";dest=url.substring(5);
-   throw new Problem("No se localizó el marco creador de la imagen. Consulta el diagnóstico.");
+   throw new Problem("No se localizó el marco creador del archivo. Consulta el diagnóstico.");
   }
   evaluate(js+"("+JSONObject.quote(url)+","+JSONObject.quote(id)+(binary?",null,true":"")+")");
   try(Chunks stream=new Chunks()){
@@ -168,7 +168,7 @@ final class LocalFile {
    try{packet=packets.poll(mode==1?30:5,java.util.concurrent.TimeUnit.SECONDS);}
    catch(InterruptedException e){Thread.currentThread().interrupt();throw new InterruptedIOException();}
    if(packet==null){
-    if(frame!=null)throw new Problem("El marco de Google dejó de responder. Vuelve a solicitar el original.");
+    if(frame!=null)throw new Problem("El marco de origen dejó de responder. Vuelve a solicitar el original.");
     if(mode==1)throw new Problem("Sin respuesta del canal binario. Prueba Automático.");
     binary=false;owner.binaryPipe.release(LocalFile.this);
     evaluate("void "+key+"?.legacy?.()");
@@ -259,7 +259,7 @@ final class LocalFile {
   try{file=DownloadFormat.suggest(file,mime,head,n,dest!=null&&dest.startsWith("https:")&&frame==null);}
   catch(IOException e){throw new Problem(e.getMessage());}
   String ext=FileIdentity.image(head);
-  if((frame!=null||photo||this.mime!=null&&this.mime.matches("(?i)image/(png|jpeg|webp|gif|avif)(;.*)?"))&&ext.isEmpty())throw new Problem("El servidor no entregó una imagen.");
+  if((photo||this.mime!=null&&this.mime.matches("(?i)image/(png|jpeg|webp|gif|avif)(;.*)?"))&&ext.isEmpty())throw new Problem("El servidor no entregó una imagen.");
   boolean imageName=file.matches("(?i).*\\.(png|jpe?g|webp|gif|avif)");
   if(!ext.isEmpty()&&(imageName||FileIdentity.generic(file)||mime!=null&&mime.startsWith("image/"))){
    String base=FileIdentity.stem(file);
@@ -341,7 +341,7 @@ final class LocalFile {
      answer.complete(button==0?3:picker?2:1);
     };
     InkDialog popup=new InkDialog.Builder(owner).setTitle("Guardar archivo")
-     .setMessage(error+from+" · "+route+"\n"+type+" · "+android.text.format.Formatter.formatShortFileSize(owner,staged.length()))
+     .setMessage(error+job.site+" · "+from+" · "+route+"\n"+type+" · "+android.text.format.Formatter.formatShortFileSize(owner,staged.length()))
      .setInput(field).share(action)
      .setNeutralButton(choose?"Guardar en Descargas":"Guardar como…",action)
      .setNegativeButton("Cancelar",(d,i)->answer.complete(0))

@@ -1,13 +1,15 @@
 (()=>{
- // Only in Gemini's embedded frames. Offer a handle, never expose bytes to the parent.
+ // Only in embedded frames. Offer a handle, never expose bytes to the parent.
  const port=window.docaiFrame;
  if(window===window.top||!port||window.__docaiFrameInstalled)return;
  Object.defineProperty(window,"__docaiFrameInstalled",{value:true});
+ try{if(self.origin===top.location.origin)return}catch{}
+ const keepImages=false;
  const files=new Map(),create=URL.createObjectURL,revoke=URL.revokeObjectURL;
  const key=u=>String(u).split("#",1)[0];
  const limit=32*1024*1024;
  const local=u=>u.startsWith("blob:null/")||u.startsWith("blob:"+self.origin+"/");
- const valid=b=>b&&b.size>0&&b.size<=limit&&(!b.type||/^(image\/(jpeg|png|webp|gif|avif)|application\/octet-stream)$/i.test(b.type));
+ const valid=b=>b&&b.size>0&&b.size<=limit;
  function drop(u){
    clearTimeout(files.get(u)?.timer);files.delete(u);
  }
@@ -26,7 +28,7 @@
  }
  URL.createObjectURL=function(b){
    const u=create.apply(this,arguments);
-   try{if(valid(b)&&b.type.startsWith("image/"))remember(u,b,false)}catch{}
+   try{if(valid(b)&&b.type.startsWith("image/")&&keepImages)remember(u,b,false)}catch{}
    return u;
  };
  const localFetch=window.fetch.bind(window);
@@ -36,6 +38,7 @@
    if(!local(u)||files.get(u)?.clicked)return;
    const b=files.get(u)?.blob||localFetch(u).then(r=>r.ok?r.blob():null).catch(()=>null);
    remember(u,b,true);
+   if(a.download)port.postMessage(JSON.stringify([u,a.download.slice(0,512)]));
  }
  const click=HTMLAnchorElement.prototype.click;
  HTMLAnchorElement.prototype.click=function(){try{offer(this)}catch{}return click.apply(this,arguments)};

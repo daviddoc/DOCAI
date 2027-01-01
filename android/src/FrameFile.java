@@ -12,6 +12,7 @@ final class FrameFile {
  final WebView view;
  volatile LocalFile reading;
  int size;
+ String name="";
  FrameFile(WebView v,String u,JavaScriptReplyProxy p){view=v;url=u;proxy=p;}
  static String clean(String u){int i=u.indexOf('#');return i<0?u:u.substring(0,i);}
  static boolean valid(String src,String u){
@@ -21,14 +22,14 @@ final class FrameFile {
   return DownloadOrigin.same(src,u.substring(5))&&!DownloadOrigin.host(src).isEmpty();
  }
  static void install(Main a,Main.Tab tab,WebView w){
-  if(!DownloadOrigin.same(tab.s.url,"https://gemini.google.com")||!BinaryPipe.supported())return;
+  if(!BinaryPipe.supported())return;
   // Sandbox origins cannot be listed in advance. No API for accessing the parent,
   // cookies, network or filesystem. Only reply to the proxy offering its own ID.
   Set<String> allowed=Collections.singleton("*");
   Map<String,FrameFile> offers=new LinkedHashMap<>();
   try{
    WebViewCompat.addWebMessageListener(w,"docaiFrame",allowed,(v,msg,src,main,reply)->{
-    if(main||tab.w!=v||!DownloadOrigin.same(v.getUrl(),"https://gemini.google.com"))return;
+    if(main||tab.w!=v||!DownloadOrigin.same(v.getUrl(),tab.s.url))return;
     if(msg.getType()==WebMessageCompat.TYPE_STRING){
      String u=msg.getData();
      if(u!=null&&u.startsWith("!")){
@@ -38,9 +39,17 @@ final class FrameFile {
       }
       return;
      }
+     if(u!=null&&u.startsWith("[")&&u.length()<4096){
+      try{
+       JSONArray meta=new JSONArray(u);
+       FrameFile f=offers.get(meta.getString(0));
+       if(f!=null&&f.proxy==reply&&f.reading==null)f.name=DownloadName.clean(meta.getString(1));
+      }catch(org.json.JSONException ignored){}
+      return;
+     }
      if(!valid(String.valueOf(src),u))return;
      FrameFile old=offers.get(u);
-     if(old!=null&&old.reading!=null)return;
+     if(old!=null&&(old.reading!=null||old.proxy!=reply))return;
      if(offers.size()>=16){
       String idle=null;
       for(FrameFile f:offers.values())if(f.reading==null){idle=f.url;break;}
@@ -61,7 +70,10 @@ final class FrameFile {
      }
     }
    });
-   WebViewCompat.addDocumentStartJavaScript(w,a.js("frame-download.js"),allowed);
+   String script=a.js("frame-download.js");
+   if(DownloadOrigin.same(tab.s.url,"https://gemini.google.com"))
+    script=script.replace("const keepImages=false;","const keepImages=true;");
+   WebViewCompat.addDocumentStartJavaScript(w,script,allowed);
    tab.frameOffers=offers;
   }catch(RuntimeException|LinkageError ignored){}
  }

@@ -30,7 +30,10 @@ final class Transfers {
   volatile Thread worker;
   long system=-1;
   Job(String name,Runnable again){
-   this.name=name;this.again=again;site=a.current==null?"DOC.AI":a.current.s.name;
+   this(name,again,a.current);
+  }
+  Job(String name,Runnable again,Main.Tab source){
+   this.name=name;this.again=again;site=source==null?"DOC.AI":source.s.name;
    active.add(this);
    a.root.postDelayed(()->{if(!picking&&!done&&!cancelled&&visible==null&&a.foreground&&a.hasWindowFocus())progress(this);},800);
   }

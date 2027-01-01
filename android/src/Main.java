@@ -25,7 +25,9 @@ public class Main extends Ink {
  class Tab {
   Map<String,FrameFile> frameOffers;
   Tab popupSource;
-  String lastBlob="";long lastBlobAt;
+  long document,touched;
+  final DownloadSignals requests=new DownloadSignals();
+  boolean canDownload(){return this==current||this==second||(touched>0&&SystemClock.elapsedRealtime()-touched<5000);}
   long revision,lastEvent;int downloads;boolean retiring,bridge;
   long job,grace,started;int phase;boolean watch,probing,installed;
   Incoming.Batch pending;boolean styled;
@@ -42,6 +44,7 @@ public class Main extends Ink {
  final BinaryPipe binaryPipe=new BinaryPipe();
  final SavePicker savePicker=new SavePicker();
  final DownloadTrace trace=new DownloadTrace();
+ final DownloadCoordinator files=new DownloadCoordinator(this);
  final Transfers transfers=new Transfers(this);
  SharedPreferences prefs;
  FrameLayout stage;
@@ -497,7 +500,7 @@ public class Main extends Ink {
    Profiles.cookies(w).setAcceptThirdPartyCookies(w,flag(t.s,"cookies"));
    t.w=w;t.watch=activity.enabled&&activity.supported(t.s)&&Alerts.on(this,activity.setting(t.s),true);
   }catch(RuntimeException|LinkageError ex){return false;}
-  w.setOnTouchListener((v,e)->{if(e.getActionMasked()==0)activate(t);return false;});WebSettings a=w.getSettings();
+  w.setOnTouchListener((v,e)->{if(e.getActionMasked()==0){t.touched=SystemClock.elapsedRealtime();activate(t);}return false;});WebSettings a=w.getSettings();
   a.setJavaScriptEnabled(true);a.setDomStorageEnabled(true);a.setAllowFileAccess(false);a.setAllowContentAccess(false);a.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   binaryPipe.attach(w,origin(t.s.url));
   FrameFile.install(this,t,w);
@@ -542,10 +545,10 @@ public class Main extends Ink {
     }
     return false;
    }
-   public void onPageStarted(WebView v,String u,Bitmap b){if(t.w==v&&u!=null){if(t.frameOffers!=null)t.frameOffers.clear();t.revision++;t.installed=false;if(t.phase==1)activity.interrupt(t,Alerts.ERROR);t.url=u;update(t);}}
+   public void onPageStarted(WebView v,String u,Bitmap b){if(t.w==v&&u!=null){t.document++;t.requests.clear();t.touched=0;if(t.frameOffers!=null)t.frameOffers.clear();t.revision++;t.installed=false;if(t.phase==1)activity.interrupt(t,Alerts.ERROR);t.url=u;update(t);}}
    public void onPageCommitVisible(WebView v,String u){if(t.w==v){visuals.apply(t);v.setAlpha(1f);}}
    public void doUpdateVisitedHistory(WebView v,String u,boolean reload){if(t.w==v&&u!=null){t.url=u;update(t);visuals.apply(t);}}
-   public void onPageFinished(WebView v,String u){if(t.w==v){v.setAlpha(1f);v.evaluateJavascript(js("retain.js")+"\n;"+js("code.js"),null);update(t);visuals.apply(t);if(t!=current&&t!=second&&!activity.pinned(t))v.onPause();activity.sample(t);root.removeCallbacks(saveLater);root.postDelayed(saveLater,350);}}
+   public void onPageFinished(WebView v,String u){if(t.w==v){v.setAlpha(1f);v.evaluateJavascript(js("retain.js")+"\n;"+js("code.js"),null);update(t);visuals.apply(t);if(t.downloads==0&&t!=current&&t!=second&&!activity.pinned(t))v.onPause();activity.sample(t);root.removeCallbacks(saveLater);root.postDelayed(saveLater,350);}}
    public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame()&&t.w==v)v.setAlpha(1f);if(r.isForMainFrame()&&t==current)toast("No se pudo cargar. Usa ⋮ para recargar o abrir en el navegador.");}
    public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){
     if(t.w==v){activity.interrupt(t,Alerts.ERROR);t.probing=t.installed=t.retiring=t.bridge=false;if(second!=null&&(t==current||t==second))unsplit();stage.removeView(v);t.w=null;v.destroy();t.url=safe(t);if(current==t){current=null;incoming.refresh();closeFind();directory(0,false);toast("Pestaña suspendida. Tócala para recuperar.");}}return true;
@@ -580,17 +583,18 @@ public class Main extends Ink {
    if(androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER))
     androidx.webkit.WebViewCompat.addWebMessageListener(w,"docaiDownloadPulse",
       Collections.singleton(origin(t.s.url)),(view,msg,source,mainFrame,reply)->{
-       if(!mainFrame||t!=current||t.w!=view||isDestroyed()||
+       if(!mainFrame||!t.canDownload()||t.w!=view||isDestroyed()||
           !DownloadOrigin.same(t.s.url,source.toString())||!DownloadOrigin.same(view.getUrl(),source.toString()))return;
        String blob;
        try{blob=msg.getData();}catch(RuntimeException e){return;}
        if(blob==null||blob.length()>256||!blob.startsWith("blob:")||!WebPhoto.allowed(view,blob))return;
+       long document=t.document;
        root.postDelayed(()->{
-        if(current==t&&t.w==view&&!isDestroyed()&&WebPhoto.allowed(view,blob))download(t,blob,null,null,null);
+        if(document==t.document&&t.w==view&&!isDestroyed()&&WebPhoto.allowed(view,blob))download(t,blob,null,null,null);
        },450);
       });
   }catch(RuntimeException|LinkageError ignored){}
-  w.setDownloadListener((u,ua,cd,mime,len)->{if(current==t)download(t,u,ua,cd,mime);});return true;
+  w.setDownloadListener((u,ua,cd,mime,len)->{if(t.w==w&&t.canDownload())download(t,u,ua,cd,mime);});return true;
  }
  void cancelFile(ValueCallback<Uri[]> cb){
   if(chooser==cb){chooser=null;cb.onReceiveValue(null);}
@@ -640,51 +644,8 @@ public class Main extends Ink {
    toast("Sin archivos recuperables. Pulsa Descargar en la web y vuelve antes de un minuto.");
   });
  }
- void confirmGenerated(Tab t,WebView web,String u,String cd,String mime,String hint){
-  String suggested=FileIdentity.typed(DownloadName.choose(hint,cd,URLUtil.guessFileName("https://local.invalid/archivo",null,mime)),mime);
-  String initial=web.getUrl();
-  if(web!=t.w||t!=current||t.downloads>0){toast("Termina antes la descarga actual.");return;}
-  LocalFile target=new LocalFile(this,web,suggested,mime);
-    if(t.frameOffers!=null&&u.startsWith("blob:")&&mime!=null&&mime.startsWith("image/")){
-     FrameFile f=t.frameOffers.get(FrameFile.clean(u));
-     if(f!=null&&f.view==web&&f.reading==null&&DownloadOrigin.same(initial,"https://gemini.google.com")&&!DownloadOrigin.same(initial,u.substring(5)))target.frame=f;
-     String kind=u.startsWith("blob:null/")?"aislado":DownloadOrigin.same(initial,u.substring(5))?"principal":"externo";
-     trace.add(initial,u.substring(5),"Blob · "+kind,0,mime,0,target.frame!=null?"Marco localizado":"Sin enlace directo al marco");
-    }
-    target.start(u,false);
- }
  void download(Tab t,String u,String ua,String cd,String mime){
-  if(u==null||t.w==null)return;
-  if(u.startsWith("blob:")){
-   long now=SystemClock.elapsedRealtime();
-   if(u.equals(t.lastBlob)&&now-t.lastBlobAt<2000)return;
-   t.lastBlob=u;t.lastBlobAt=now;
-  }
-  trace.add(t.w.getUrl(),u,u.startsWith("blob:")?"Blob":"Web",0,mime,0,"Solicitud de descarga");
-  if(u.startsWith("blob:")||u.startsWith("data:")){
-   WebView web=t.w;
-   if(u.startsWith("blob:")){
-    web.evaluateJavascript("window.__docaiPinFile?.("+JSONObject.quote(u)+");window.__docaiFileName?.("+JSONObject.quote(u)+") || ''",raw->{
-     if(t!=current||t.w!=web||isDestroyed())return;
-     String hint="";
-     try{if(raw!=null&&raw.length()<4096)hint=new JSONArray("["+raw+"]").optString(0,"");}catch(Exception ignored){}
-     confirmGenerated(t,web,u,cd,mime,hint);
-    });
-   }else confirmGenerated(t,web,u,cd,mime,"");
-   return;
-  }
-  if(!https(u)){toast("Dirección de descarga incompatible");return;}
-  WebView web=t.w;
-  if(web==null)return;
-  web.evaluateJavascript("window.__docaiFileName?.("+JSONObject.quote(u)+") || ''",raw->{
-   if(t!=current||t.w!=web||isDestroyed())return;
-   String hint="";
-   try{if(raw!=null&&raw.length()<4096)hint=new JSONArray("["+raw+"]").optString(0,"");}catch(Exception ignored){}
-   String known=DownloadName.choose(hint,cd,FileIdentity.fromUrl(u));
-   String guess=DownloadName.clean(URLUtil.guessFileName(u,null,mime));
-   String file=FileIdentity.typed(known.isEmpty()?guess:known,mime);
-   confirmLink(t,u,ua,mime,file.isEmpty()?"archivo.bin":file);
-  });
+  files.request(t,u,ua,cd,mime,null);
  }
  void githubRelease(Tab t,String url){
   String suggestion=DirectDownload.suggestedApk(url);
@@ -699,20 +660,7 @@ public class Main extends Ink {
   }
   String file=DownloadName.clean(Uri.parse(url).getLastPathSegment());
   String type=DownloadName.type(file,"application/octet-stream");
-  confirmLink(t,url,t.w.getSettings().getUserAgentString(),type,file.isEmpty()?"archivo.bin":file);
- }
- void confirmLink(Tab t,String u,String ua,String mime,String file){
-  WebView original=t.w;String address=original.getUrl();
-  if(prefs.getBoolean("browserFiles",false)&&DirectDownload.automatic(u)&&downloadBrowser(u))return;
-  Runnable receive=()->{
-   if(t!=current||original!=t.w||!Objects.equals(address,original.getUrl()))return;
-   if(t.downloads>0){toast("Termina antes la descarga actual.");return;}
-   new LocalFile(this,original,file,mime).start(u,false);
-  };
-  if(DownloadOrigin.session(address,u)||DirectDownload.release(u)){receive.run();return;}
-  new InkDialog.Builder(this).setTitle("Descarga externa").setMessage(Uri.parse(u).getHost())
-   .setNegativeButton("Cancelar",null).setNeutralButton("Usar navegador",(d,i)->downloadBrowser(u))
-   .setPositiveButton("Continuar",(d,i)->receive.run()).show();
+  files.request(t,url,t.w.getSettings().getUserAgentString(),null,type,file);
  }
  void authenticated(LocalFile target,String u,String ua,CookieManager cookies,String file,String mime)throws IOException{
   String detail="No se pudo conectar. Comprueba la red e inténtalo de nuevo.";
@@ -863,7 +811,7 @@ public class Main extends Ink {
         if(data.length()==0)return;
         String u=data.getString(0);
         if(!u.startsWith("blob:")||!DownloadOrigin.same(page,u.substring(5)))throw new IOException();
-        confirmGenerated(t,w,u,null,data.getString(2),data.getString(1));
+        files.request(t,u,null,null,data.getString(2),data.getString(1));
        }catch(Exception e){toast("El bloque ha cambiado. Abre otra vez la lista.");}
       });
      }).show();

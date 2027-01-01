@@ -17,7 +17,14 @@ with sync_playwright() as pw:
  p.add_init_script(script=(assets/'retain.js').read_text()+'\n;'+(assets/'code.js').read_text())
  p.goto("https://chatgpt.com/c/test")
  p.evaluate("window.docaiDownloadPulse={postMessage:s=>window.pulse=s}")
+ p.evaluate("""document.querySelector('button').addEventListener('click',e=>{
+    window.originalCalled=!e.defaultPrevented;
+    const a=document.createElement('a');a.download='DOC Suite – Colección Completa.html';
+    a.href=URL.createObjectURL(new Blob([document.querySelector('code').textContent],{type:'text/html'}));
+    a.click();URL.revokeObjectURL(a.href);
+ })""")
  p.locator('button').first.click()
+ assert p.evaluate("window.originalCalled")
  assert p.evaluate('__docaiFileName(pulse)')=='DOC Suite – Colección Completa.html'
  for i,expected in enumerate([sample,py,sample]):
   if i==0:p.evaluate('window.selected=pulse')

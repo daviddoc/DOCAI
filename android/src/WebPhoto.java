@@ -50,7 +50,7 @@ final class WebPhoto {
    .setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,i)->{
     if(t!=a.current||w!=t.w||!pageUrl.equals(w.getUrl()))return;
     a.toast("Guardando imagen…");
-    new LocalFile(a,w,base+".png","image/png").start(url,true);
+    a.files.request(t,url,null,null,"image/png",base+".png",true);
    }).show();
  }
 }

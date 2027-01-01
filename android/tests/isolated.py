@@ -32,6 +32,22 @@ with sync_playwright() as pw:
       offset+=chunk.length;
     }
   }""")
+  assert frame.evaluate("""async()=>{
+    sent.length=0;
+    const a=document.createElement('a'),raw='Texto ñ'.repeat(50000);
+    a.download='Informe de prueba.md';
+    a.href=URL.createObjectURL(new Blob([raw],{type:'text/markdown'}));
+    a.onclick=e=>e.preventDefault();a.click();URL.revokeObjectURL(a.href);
+    if(sent[0]!==a.href||JSON.parse(sent[1])[1]!==a.download)return false;
+    const id='docai_'+crypto.randomUUID(),parts=[];
+    for(let i=0;i<5;i++){
+      await docaiFrame.onmessage({data:JSON.stringify([a.href,id,i])});
+      const part=new Uint8Array(sent.pop(),50);
+      if(!part.length)return await new Blob(parts).text()===raw;
+      parts.push(part);
+    }
+    return false;
+  }""")
   print(result)
   if len(sys.argv)==1: assert result[1] is True and result[3]==opaque
  b.close()

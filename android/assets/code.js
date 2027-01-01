@@ -53,27 +53,4 @@
   return [url,item.name,item.type];
  }
  Object.defineProperties(window,{__docaiListFiles:{value:list},__docaiSelectFile:{value:select}});
- // Only handle explicit download controls with exactly one associated code block.
- window.addEventListener("click",event=>{
-  const button=event.target.closest?.("button,[role=button]");
-  if(!event.isTrusted||!button||button.closest("a[href]"))return;
-  const label=button.getAttribute("aria-label")||button.title||button.innerText||"";
-  if(!/^(descargar|download)( (el )?(código|code|archivo|file))?$/i.test(label.trim()))return;
-  let box=button;
-  for(let i=0;i<5&&box.parentElement;i++){
-   box=box.parentElement;
-   if(box.matches("body,main,article,[data-message-id],[data-message-author-role]"))return;
-   const blocks=box.querySelectorAll("pre");
-   if(blocks.length>1)return;
-   if(blocks.length===1){
-    const pre=blocks[0];
-    if(!pre.querySelector("code")||!pre.textContent.trim())return;
-    if(!/code|código/i.test(label)&&!box.closest("pre")&&!box.querySelector('button[aria-label*="cop" i],button[title*="cop" i]'))return;
-    const item=source(pre),a=document.createElement("a");
-    a.href=URL.createObjectURL(file(item));a.download=item.name;
-    event.preventDefault();event.stopImmediatePropagation();a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),10000);return;
-   }
-  }
- },true);
 })()

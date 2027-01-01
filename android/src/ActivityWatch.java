@@ -48,7 +48,7 @@ final class ActivityWatch implements Runnable {
  void hide(Main.Tab t){
   if(t==null||t.w==null)return;
   if(enabled&&t.watch){t.grace=SystemClock.elapsedRealtime()+5000;sample(t);if(keep)return;}
-  t.w.onPause();
+  if(t.downloads==0)t.w.onPause();
  }
  void bridge(Main.Tab t,WebView web){
   if(!supported(t.s))return;
@@ -76,7 +76,7 @@ final class ActivityWatch implements Runnable {
    if(t.phase==1&&SystemClock.elapsedRealtime()-t.started>1800000){interrupt(t,Alerts.ERROR);continue;}
    if(t.grace!=0&&t.grace<=SystemClock.elapsedRealtime()){
     t.grace=0;
-    if(!pinned(t)&&(!m.foreground||t!=m.current&&t!=m.second))t.w.onPause();
+    if(t.downloads==0&&!pinned(t)&&(!m.foreground||t!=m.current&&t!=m.second))t.w.onPause();
     m.resources.finished(t);m.trim(m.capacity());
    }
    if(t.w==null)continue;
@@ -108,7 +108,7 @@ final class ActivityWatch implements Runnable {
     if(state!=1){
      String text=result.optString(1,"");
      interrupt(t,state,text.substring(0,Math.min(text.length(),160)));
-     if(!m.foreground||t!=m.current&&t!=m.second)w.onPause();
+     if(t.downloads==0&&(!m.foreground||t!=m.current&&t!=m.second))w.onPause();
      m.resources.finished(t);m.trim(m.capacity());
     }
    }catch(JSONException ignored){t.installed=false;}
