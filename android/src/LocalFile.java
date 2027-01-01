@@ -10,7 +10,7 @@ import org.json.JSONObject;
 
 // Binary and Base64 transfers are both gated by native confirmation.
 final class LocalFile {
- boolean manual,binary,pick,publishing;
+ boolean manual,binary,pick,publishing,artifact;
  int mode;
  String stage="Inicio";
  final java.util.concurrent.ArrayBlockingQueue<byte[]> packets=new java.util.concurrent.ArrayBlockingQueue<>(1);
@@ -35,7 +35,7 @@ final class LocalFile {
   }catch(Exception ignored){}
  }
  void start(Main.Tab tab,String url,boolean image,String agent,Runnable finished){
-  photo=image;
+  photo=image;artifact=DirectDownload.artifact(url);
   mode=owner.prefs.getInt("downloadMode",0);
 
   boolean http=owner.https(url),same=DownloadOrigin.same(page,url);
@@ -55,7 +55,7 @@ final class LocalFile {
       binary=true;stream.advance();
       deliver(owner,stream,name,mime,frame.size,manual);
      }finally{frame.reading=null;}
-    }else if(http&&(!same||photo||DirectDownload.release(url))){
+    }else if(http&&(!same||photo||artifact||DirectDownload.release(url))){
      try{owner.authenticated(this,url,ua,cookies,name,mime);}
      catch(IOException failure){
       job.check();
@@ -256,6 +256,17 @@ final class LocalFile {
    throw new Problem("El archivo está vacío o incompleto.");
   job.total=length;
   phase("Comprobación de contenido");
+  if(artifact){
+   try(java.util.zip.ZipFile archive=new java.util.zip.ZipFile(staged)){
+    if(archive.size()==0)throw new IOException();
+   }catch(IOException invalid){
+    throw new Problem("GitHub no entregó el ZIP. Comprueba la sesión y si el artefacto ha caducado.");
+   }
+   String zipName=DownloadName.clean(file);
+   if(!zipName.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"))
+    zipName=FileIdentity.rename(zipName,"zip");
+   ready(zipName,"application/zip");return;
+  }
   try{file=DownloadFormat.suggest(file,mime,head,n,dest!=null&&dest.startsWith("https:")&&frame==null);}
   catch(IOException e){throw new Problem(e.getMessage());}
   String ext=FileIdentity.image(head);

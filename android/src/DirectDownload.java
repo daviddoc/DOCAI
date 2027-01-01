@@ -13,6 +13,10 @@ final class DirectDownload {
   return host.equals("release-assets.githubusercontent.com")||
    (path.endsWith(".apk")&&!path.contains("/blob/"));
  }
+ static boolean artifact(String url){
+  if(!"github.com".equals(DownloadOrigin.host(url)))return false;
+  return URI.create(url).getRawPath().matches("/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/(?:actions/runs/[0-9]+|suites/[0-9]+|actions)/artifacts/[0-9]+/?");
+ }
  static boolean release(String url){
   return "github.com".equals(DownloadOrigin.host(url))&&automatic(url);
  }

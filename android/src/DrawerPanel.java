@@ -10,11 +10,15 @@ final class DrawerPanel extends LinearLayout {
  private final DrawerGesture gesture;
  private final Rect bounds=new Rect();
  private VelocityTracker tracker;
- private boolean tracking,consumed,closing,strip;
+ private boolean tracking,consumed,closing;
  HorizontalScrollView categories;
  DrawerPanel(Main owner){
   super(owner);this.owner=owner;setOrientation(VERTICAL);
   gesture=new DrawerGesture(ViewConfiguration.get(owner).getScaledTouchSlop(),getResources().getDisplayMetrics().density);
+ }
+ private boolean insideCategories(MotionEvent e){
+  categories.getHitRect(bounds);
+  return bounds.contains((int)e.getX(),(int)e.getY());
  }
  private void recycle(){
   if(tracker!=null){tracker.recycle();tracker=null;}
@@ -41,9 +45,12 @@ final class DrawerPanel extends LinearLayout {
   if(action==MotionEvent.ACTION_DOWN){
    recycle();consumed=false;
    if(owner.current!=null||!owner.tabs.isEmpty()){
-    tracking=true;tracker=VelocityTracker.obtain();gesture.begin(event.getRawX(),event.getRawY());
-    strip=categories!=null&&categories.getVisibility()==VISIBLE&&categories.canScrollHorizontally(1)
-      &&categories.getGlobalVisibleRect(bounds)&&bounds.contains((int)event.getRawX(),(int)event.getRawY());
+    // La fila conserva el gesto completo, incluso al llegar al último botón.
+    boolean strip=categories!=null&&categories.getVisibility()==VISIBLE
+      &&insideCategories(event);
+    if(!strip){
+     tracking=true;tracker=VelocityTracker.obtain();gesture.begin(event.getRawX(),event.getRawY());
+    }
    }
   }
   if(!tracking)return consumed||super.dispatchTouchEvent(event);
@@ -55,8 +62,7 @@ final class DrawerPanel extends LinearLayout {
   raw.setLocation(event.getRawX(),event.getRawY());tracker.addMovement(raw);raw.recycle();
   if(action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_UP){
    boolean left=gesture.move(event.getRawX(),event.getRawY());
-   // Allow short movements within the category strip to scroll its buttons.
-   if(left&&!consumed&&(!strip||gesture.distance>=Math.min(getWidth()*.22f,owner.dp(86)))){
+   if(left&&!consumed){
     MotionEvent cancel=MotionEvent.obtain(event);cancel.setAction(MotionEvent.ACTION_CANCEL);
     super.dispatchTouchEvent(cancel);cancel.recycle();
     consumed=true;animate().cancel();

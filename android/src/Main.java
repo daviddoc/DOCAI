@@ -25,6 +25,9 @@ public class Main extends Ink {
  class Tab {
   Map<String,FrameFile> frameOffers;
   Tab popupSource;
+  boolean plain,chatReady;
+  boolean chat(){return DownloadOrigin.same(s.url,"https://chatgpt.com");}
+  boolean scripts(){return !plain&&(!chat()||chatReady);}
   long document,touched;
   final DownloadSignals requests=new DownloadSignals();
   boolean canDownload(){return this==current||this==second||(touched>0&&SystemClock.elapsedRealtime()-touched<5000);}
@@ -487,11 +490,30 @@ public class Main extends Ink {
   incoming.refresh();save();directory(tabs.isEmpty()?1:0,false);
  }
  int zoom(Site s){return prefs.getInt("zoom"+s.url,100);}
+ void installPageScripts(Tab t,WebView view){
+  if(t.plain)return;
+  String helpers=js("retain.js")+"\n;"+js("code.js");
+  if(!t.chat()){view.evaluateJavascript(helpers,null);return;}
+  if(!DownloadOrigin.same(view.getUrl(),t.s.url))return;
+  long document=t.document;
+  view.evaluateJavascript("("+js("chat-ready.js")+")(()=>{"+helpers+"})",null);
+  checkChat(t,view,document,0);
+ }
+ void checkChat(Tab t,WebView view,long document,int attempt){
+  if(t.w!=view||document!=t.document||t.chatReady||isDestroyed())return;
+  view.evaluateJavascript("typeof window.__docaiListFiles==='function'",value->{
+   if(t.w!=view||document!=t.document||t.chatReady||isDestroyed())return;
+   if("true".equals(value)){
+    t.chatReady=true;visuals.apply(t);activity.sample(t);
+   }else if(attempt<15)root.postDelayed(()->checkChat(t,view,document,attempt+1),1000);
+  });
+ }
  void configure(Tab t){
-  WebSettings a=t.w.getSettings();boolean desk=flag(t.s,"desk");
+  WebSettings a=t.w.getSettings();boolean desk=!t.plain&&flag(t.s,"desk");
   a.setUseWideViewPort(true);a.setLoadWithOverviewMode(desk);a.setTextZoom(zoom(t.s));
+  if(!desk){if(a.getUserAgentString()!=null&&!a.getUserAgentString().equals(WebSettings.getDefaultUserAgent(this)))a.setUserAgentString(null);return;}
   String ua=WebSettings.getDefaultUserAgent(this);
-  a.setUserAgentString(desk?ua.replaceFirst("[(]Linux[^)]*[)]","(X11; Linux x86_64)").replace(" Mobile "," "):ua);
+  a.setUserAgentString(ua.replaceFirst("[(]Linux[^)]*[)]","(X11; Linux x86_64)").replace(" Mobile "," "));
  }
  boolean createWeb(Tab t){
   WebView w;
@@ -502,21 +524,35 @@ public class Main extends Ink {
   }catch(RuntimeException|LinkageError ex){return false;}
   w.setOnTouchListener((v,e)->{if(e.getActionMasked()==0){t.touched=SystemClock.elapsedRealtime();activate(t);}return false;});WebSettings a=w.getSettings();
   a.setJavaScriptEnabled(true);a.setDomStorageEnabled(true);a.setAllowFileAccess(false);a.setAllowContentAccess(false);a.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-  binaryPipe.attach(w,origin(t.s.url));
-  FrameFile.install(this,t,w);
+  t.chatReady=false;
+  if(!t.plain){binaryPipe.attach(w,origin(t.s.url));FrameFile.install(this,t,w);}
   a.setSupportZoom(true);a.setBuiltInZoomControls(true);a.setDisplayZoomControls(false);a.setSupportMultipleWindows(true);
 
-  configure(t);activity.bridge(t,w);
+  configure(t);if(!t.plain)activity.bridge(t,w);
   if(!flag(t.s,"light")){
    // Hide the initial blank surface only, never hide an already visible page.
    w.setAlpha(0f);w.postDelayed(()->{if(t.w==w)w.setAlpha(1f);},2500);
   }
   w.setWebViewClient(new WebViewClient(){
    public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
-    if(!r.isForMainFrame())return false;
     String u=r.getUrl().toString();
+    if(!r.isForMainFrame()){
+     if(t.w==v&&t==current&&r.hasGesture()&&"GET".equals(r.getMethod())&&DirectDownload.artifact(u)
+        &&"github.com".equals(DownloadOrigin.host(v.getUrl()))){githubArtifact(t,u);return true;}
+     return false;
+    }
     Tab opener=t.popupSource;
-    if(!"about:blank".equals(u))t.popupSource=null;
+    if("about:blank".equals(u)&&opener!=null)return false;
+    t.popupSource=null;
+    if(t.w==v&&"GET".equals(r.getMethod())&&DirectDownload.artifact(u)){
+     Tab source=opener!=null?opener:t;
+     if(source.w!=null&&"github.com".equals(DownloadOrigin.host(source.w.getUrl()))&&source.s==t.s
+        &&(opener!=null||r.hasGesture()||source.touched>0&&SystemClock.elapsedRealtime()-source.touched<5000)){
+      githubArtifact(source,u);
+      if(opener!=null)v.post(()->{if(t.w==v&&current==t&&tabs.contains(source)){close(t);show(source);}});
+      return true;
+     }
+    }
     if(current==t&&t.w==v&&(r.hasGesture()||opener!=null)&&"GET".equals(r.getMethod())&&DirectDownload.release(u)){
      // Keep the original public link, before Chromium follows GitHub's short-lived CDN redirect.
      v.post(()->{
@@ -545,10 +581,10 @@ public class Main extends Ink {
     }
     return false;
    }
-   public void onPageStarted(WebView v,String u,Bitmap b){if(t.w==v&&u!=null){t.document++;t.requests.clear();t.touched=0;if(t.frameOffers!=null)t.frameOffers.clear();t.revision++;t.installed=false;if(t.phase==1)activity.interrupt(t,Alerts.ERROR);t.url=u;update(t);}}
+   public void onPageStarted(WebView v,String u,Bitmap b){if(t.w==v&&u!=null){t.document++;t.chatReady=false;t.requests.clear();t.touched=0;if(t.frameOffers!=null)t.frameOffers.clear();t.revision++;t.installed=false;if(t.phase==1)activity.interrupt(t,Alerts.ERROR);t.url=u;update(t);}}
    public void onPageCommitVisible(WebView v,String u){if(t.w==v){visuals.apply(t);v.setAlpha(1f);}}
    public void doUpdateVisitedHistory(WebView v,String u,boolean reload){if(t.w==v&&u!=null){t.url=u;update(t);visuals.apply(t);}}
-   public void onPageFinished(WebView v,String u){if(t.w==v){v.setAlpha(1f);v.evaluateJavascript(js("retain.js")+"\n;"+js("code.js"),null);update(t);visuals.apply(t);if(t.downloads==0&&t!=current&&t!=second&&!activity.pinned(t))v.onPause();activity.sample(t);root.removeCallbacks(saveLater);root.postDelayed(saveLater,350);}}
+   public void onPageFinished(WebView v,String u){if(t.w==v){v.setAlpha(1f);installPageScripts(t,v);update(t);visuals.apply(t);if(t.downloads==0&&t!=current&&t!=second&&!activity.pinned(t))v.onPause();activity.sample(t);root.removeCallbacks(saveLater);root.postDelayed(saveLater,350);}}
    public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame()&&t.w==v)v.setAlpha(1f);if(r.isForMainFrame()&&t==current)toast("No se pudo cargar. Usa ⋮ para recargar o abrir en el navegador.");}
    public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){
     if(t.w==v){activity.interrupt(t,Alerts.ERROR);t.probing=t.installed=t.retiring=t.bridge=false;if(second!=null&&(t==current||t==second))unsplit();stage.removeView(v);t.w=null;v.destroy();t.url=safe(t);if(current==t){current=null;incoming.refresh();closeFind();directory(0,false);toast("Pestaña suspendida. Tócala para recuperar.");}}return true;
@@ -573,14 +609,14 @@ public class Main extends Ink {
    }
   });
   try{
-   if(androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT))
+   if(!t.chat()&&!t.plain&&androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT))
     androidx.webkit.WebViewCompat.addDocumentStartJavaScript(w,js("retain.js")+"\n;"+js("code.js"),Collections.singleton("*"));
   }catch(RuntimeException|LinkageError ignored){}
   w.setOnLongClickListener(v->WebPhoto.press(this,t,w));
   // Some WebViews never signal downloads for short-lived anchors. Accept only
   // a same-origin blob in the current document. Saving still requires confirmation.
   try{
-   if(androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER))
+   if(!t.plain&&androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER))
     androidx.webkit.WebViewCompat.addWebMessageListener(w,"docaiDownloadPulse",
       Collections.singleton(origin(t.s.url)),(view,msg,source,mainFrame,reply)->{
        if(!mainFrame||!t.canDownload()||t.w!=view||isDestroyed()||
@@ -647,6 +683,32 @@ public class Main extends Ink {
  void download(Tab t,String u,String ua,String cd,String mime){
   files.request(t,u,ua,cd,mime,null);
  }
+ void listArtifacts(Tab t,WebView view){
+  long document=t.document;
+  view.evaluateJavascript(js("github-artifacts.js"),raw->{
+   if(t!=current||t.w!=view||document!=t.document||isDestroyed())return;
+   ArrayList<String> links=new ArrayList<>(),labels=new ArrayList<>();
+   try{
+    JSONArray items=new JSONArray(raw);
+    for(int i=0;i<Math.min(100,items.length());i++){
+     JSONArray row=items.getJSONArray(i);
+     String href=row.getString(0);
+     if(!DirectDownload.artifact(href)||links.contains(href))continue;
+     links.add(href);
+     String id=Uri.parse(href).getLastPathSegment();
+     labels.add(row.optString(1,"")+" · "+id);
+    }
+   }catch(JSONException|NullPointerException ignored){}
+   if(links.isEmpty()){toast("No hay artefactos enlazados. Abre una ejecución de Actions y comprueba la sesión.");return;}
+   new InkDialog.Builder(this).setTitle("Artefactos de GitHub")
+    .setItems(labels.toArray(new String[0]),(d,i)->{
+     if(t==current&&t.w==view&&document==t.document)githubArtifact(t,links.get(i));
+    }).setNegativeButton("Cancelar",null).show();
+  });
+ }
+ void githubArtifact(Tab t,String url){
+  files.request(t,url,t.w.getSettings().getUserAgentString(),null,"application/zip","");
+ }
  void githubRelease(Tab t,String url){
   String suggestion=DirectDownload.suggestedApk(url);
   if(suggestion!=null){
@@ -696,8 +758,14 @@ public class Main extends Ink {
        "El servidor no pudo entregar el archivo (HTTP "+code+").";break;
      }
      String type=c.getContentType();
+     if(target.artifact&&type!=null&&type.toLowerCase(Locale.ROOT).startsWith("text/html"))
+      throw new LocalFile.Problem("GitHub devolvió una página web. Inicia sesión en esta pestaña y comprueba el acceso al artefacto.");
      detail="Descarga incompleta. Revisa la conexión y el espacio disponible.";
      String resolved=FileIdentity.typed(DownloadName.choose(file,c.getHeaderField("Content-Disposition"),FileIdentity.fromUrl(next)),type);
+     if(target.artifact){
+      String remote=DownloadName.choose("",c.getHeaderField("Content-Disposition"),"");
+      resolved=remote.isEmpty()?"Artefacto-"+Uri.parse(u).getLastPathSegment()+".zip":remote;
+     }
      try(InputStream in=c.getInputStream()){target.deliver(this,in,target.photo?file:resolved,type==null?mime:type,c.getContentLengthLong(),false);}
      return;
     }finally{target.job.connection=null;c.disconnect();}
@@ -821,7 +889,15 @@ public class Main extends Ink {
  void options(){
   Tab t=current;if(t==null)return;Site s=t.s;WebView w=t.w;
   LinearLayout l=page(s.name);TextView url=label(t.url,13,false);url.setMaxLines(3);url.setEllipsize(TextUtils.TruncateAt.END);url.setTextIsSelectable(true);l.addView(url);
-  visuals.quick(l,s);
+  if(t.chat()){
+   entry(l,0xe5d5,t.plain?"Volver a ChatGPT normal":"Reintentar ChatGPT sin adaptaciones",()->{
+    if(t.downloads>0){toast("Espera a que termine la descarga.");return;}
+    String address=safe(t);
+    unsplit();destroyTab(t);t.state=null;t.plain=!t.plain;t.url=address;show(t);
+   });
+   if(t.plain)l.addView(label("Modo temporal móvil. Se conservan las cookies. Las mejoras de descarga y los avisos se reactivan al volver al modo normal.",14,false));
+  }
+  if(!t.plain)visuals.quick(l,s);
   entry(l,0xe8f4,flag(s,"light")?"Usar tema oscuro":"Usar tema claro",()->switchTheme(s));
   entry(l,0xe8b8,"Perfil aislado · "+s.name,()->new InkDialog.Builder(this).setTitle("Sesión integrada").setMessage("Las pestañas de "+s.name+" comparten sus cookies y almacenamiento. Los otros servicios usan perfiles diferentes. El navegador externo conserva su propia sesión.").setPositiveButton("Cerrar",null).show());
   LinearLayout nav=row();pad(nav,0,8);l.addView(nav);
@@ -830,6 +906,8 @@ public class Main extends Ink {
   fill(nav,icon(0xe88a,"Inicio de la IA",()->{dismiss();w.loadUrl(s.url);}));
   fill(nav,icon(0xe5d5,"Recargar",()->{dismiss();w.reload();}));
   fill(nav,icon(0xe80d,"Compartir enlace",()->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,t.url),"Compartir enlace"))));
+  if("github.com".equals(DownloadOrigin.host(w.getUrl())))
+   entry(l,0xe2c4,"Descargar artefactos de GitHub",()->{dismiss();listArtifacts(t,w);});
   entry(l,0xe86f,"Archivos y código de esta conversación",()->{dismiss();conversationFiles(t,w);});
   entry(l,0xe2c4,"Descargas · progreso e historial",transfers::show);
   if(DownloadOrigin.same(w.getUrl(),"https://chatgpt.com"))
@@ -843,7 +921,7 @@ public class Main extends Ink {
   fill(magnify,button("Página −",()->{dismiss();w.zoomBy(0.8f);},false));
   magnify.addView(new View(this),dp(8),1);
   fill(magnify,button("Página +",()->{dismiss();w.zoomBy(1.25f);},false));
-  entry(l,0xe89f,flag(s,"desk")?"Cambiar a móvil":"Cambiar a escritorio",()->{
+  if(!t.plain)entry(l,0xe89f,flag(s,"desk")?"Cambiar a móvil":"Cambiar a escritorio",()->{
    toggle(s,"desk");dismiss();for(Tab a:tabs)if(a.s==s&&a.w!=null){configure(a);a.w.reload();}
   });
   entry(l,0xe8d4,second==null?"Dividir pantalla":"Salir de pantalla dividida",()->{if(second==null)chooseSplit();else show(current);});

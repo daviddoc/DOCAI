@@ -18,7 +18,7 @@ final class Visuals {
  String host(Main.Site s){return android.net.Uri.parse(s.url).getHost();}
  boolean enabled(String h){return a.prefs.getBoolean("visual:"+h,false);}
  void apply(Main.Tab t){
-  WebView w=t.w;if(w==null)return;
+  WebView w=t.w;if(w==null||!t.scripts())return;
   String h=host(t.s);
   if(!labels.containsKey(h)||!("https://"+h).equals(a.origin(w.getUrl())))return;
   boolean on=enabled(h);if(!on&&!t.styled)return;

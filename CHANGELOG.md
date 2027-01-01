@@ -28,6 +28,10 @@
 
 ### Correcciones de errores
 
+- En Android, los gestos iniciados en las categorías de «Todas» desplazan la fila sin cerrar el panel.
+- ChatGPT espera a que aparezca el chat antes de activar las adaptaciones. Desde ⋮ se puede reintentar en modo móvil sin adaptaciones y con el mismo perfil.
+- GitHub Actions utiliza la sesión de la pestaña para descargar artefactos y comprueba el ZIP. Si el clic de la web falla, usa ⋮ → Descargar artefactos de GitHub.
+
 - La compilación de Android utiliza el SDK preinstalado de GitHub Actions sin solicitar el paquete obsoleto tools.
 
 - Linux incluye Qt SVG y su complemento de lectura en el entorno de pruebas para mostrar los iconos Breeze.

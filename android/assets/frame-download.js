@@ -1,5 +1,6 @@
 (()=>{
  // Only in embedded frames. Offer a handle, never expose bytes to the parent.
+ if(location.hostname==="challenges.cloudflare.com"||location.pathname.startsWith("/cdn-cgi/"))return;
  const port=window.docaiFrame;
  if(window===window.top||!port||window.__docaiFrameInstalled)return;
  Object.defineProperty(window,"__docaiFrameInstalled",{value:true});

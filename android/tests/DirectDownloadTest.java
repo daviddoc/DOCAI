@@ -7,6 +7,10 @@ public class DirectDownloadTest{
    assert !DirectDownload.automatic(u):u;
   for(String u:new String[]{"blob:https://chatgpt.com/123","data:123","http://example.org/file.apk","https://name@host.test/test.apk","intent://example/file.apk","javascript:alert(1)",null})
    assert !DirectDownload.automatic(u)&&!DirectDownload.completeLink(u):u;
+  for(String u:new String[]{"https://github.com/x/a.b/actions/runs/99/artifacts/21","https://github.com/x/y/suites/12/artifacts/42?token=redacted","https://github.com/x/y/actions/artifacts/35"})
+   assert DirectDownload.artifact(u)&&!DirectDownload.release(u):u;
+  for(String u:new String[]{"https://github.com.invalid/x/y/actions/runs/1/artifacts/2","http://github.com/x/y/actions/runs/1/artifacts/2","https://github.com/x/y/actions/runs/1#artifacts","https://github.com/x/y/actions/runs/1/artifacts/bad","https://github.com/x/y/actions/runs/1/artifacts/2/other"})
+   assert !DirectDownload.artifact(u):u;
   String actual="https://github.com/daviddoc/DOCFiles-/releases/download/ultima/DOCFilesPlus.apk";
   assert DirectDownload.release(actual);
   assert actual.equals(DirectDownload.suggestedApk(actual+"apk"));

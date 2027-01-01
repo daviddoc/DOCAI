@@ -89,7 +89,7 @@ final class ActivityWatch implements Runnable {
  }
  void sample(Main.Tab t){
   WebView w=t.w;
-  if(w==null||!enabled||!t.watch||t.probing||!DownloadOrigin.same(t.s.url,w.getUrl()))return;
+  if(w==null||!t.scripts()||!enabled||!t.watch||t.probing||!DownloadOrigin.same(t.s.url,w.getUrl()))return;
   if(script==null)script=m.js("activity.js");
   String page=w.getUrl();
   t.probing=true;
