@@ -2,6 +2,8 @@
 
 ## [Sin publicar]
 
+## [0.22.0] - 2027-01-02
+
 ### Nuevas funcionalidades
 
 - Comparte ajustes, favoritos, pestañas, agentes, conversaciones y prompts entre Linux y Windows en una carpeta portátil. Incluye migración con copias, bloqueo de perfil y rutas relativas para retratos y modelos internos.

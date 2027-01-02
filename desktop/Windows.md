@@ -1,4 +1,4 @@
-DOC.AI Desktop 0.21.1   /   Windows x64   /   Vista previa
+DOC.AI Desktop 0.22.0   /   Windows x64   /   Vista previa
 
 ## Carpeta compartida
 
@@ -6,7 +6,7 @@ Conserva DOC.AI.exe y bin juntos. Puedes colocar junto a ellos el binario de Lin
 
 Ajustes → Actualizaciones permite desactivar la comprobación automática y buscar a mano. La instalación requiere confirmación. Se conserva el programa anterior en DOC.AI.exe.old y bin.old.
 
-## Vista dividida y diseño en 0.21.1
+## Vista dividida y diseño en 0.22.0
 
 En Repositorios encontrarás GitHub · daviddoc. La barra superior reúne Vista, la consulta, Prompts, Enviar y Descargas. El envío pide confirmación y excluye GitHub y los paneles ocultos. El tema inicial utiliza la paleta de KDE Breeze Dark y los iconos SVG de Breeze incluidos en assets. Las preferencias de color se mantienen.
 
@@ -20,7 +20,7 @@ Abre una web, pulsa Vista → Dividir vista (Ctrl+Mayús+S) y elige otra IA. En 
 - Ctrl+Mayús+E abre Archivos y código de la web activa. Se muestran hasta 200 bloques y enlaces reconocibles cargados en el documento. La vista estática de HTML usa el visor de texto enriquecido de Qt, con CSS limitado, sin scripts ni recursos externos. Se conserva el código original del bloque al guardar.
 - Ctrl+S exporta el chat a Markdown. La extracción web recorre los mensajes accesibles y puede ser parcial si el servicio oculta el historial. En Linux las opciones del panel están en el menú de tres puntos. En Windows pulsa el nombre de la IA.
 
-Las notas de versiones anteriores que siguen describen la evolución del programa. Los controles y rutas de 0.21.1 tienen prioridad.
+Las notas de versiones anteriores que siguen describen la evolución del programa. Los controles y rutas de 0.22.0 tienen prioridad.
 
 ## Descargas en 0.7.1
 

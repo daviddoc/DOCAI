@@ -1,4 +1,4 @@
-# DOC.AI Desktop 0.21.1 para Linux x86-64
+# DOC.AI Desktop 0.22.0 para Linux x86-64
 
 ## Selector de archivos de Linux
 
@@ -6,7 +6,7 @@ DOC.AI utiliza XDG Desktop Portal para abrir, subir y guardar archivos. Si has a
 
 DOC.AI se minimiza en la barra de tareas y no utiliza la bandeja del sistema.
 
-## Vista dividida y diseño en 0.21.1
+## Vista dividida y diseño en 0.22.0
 
 En Repositorios encontrarás GitHub · daviddoc. La barra superior reúne Vista, la consulta, Prompts, Enviar y Descargas. El envío pide confirmación y excluye GitHub y los paneles ocultos. El tema inicial utiliza la paleta de KDE Breeze Dark y los iconos SVG de Breeze incluidos en assets. Las preferencias de color se mantienen.
 
@@ -20,7 +20,7 @@ Abre una web, pulsa Vista → Dividir vista (Ctrl+Mayús+S) y elige otra IA. En 
 - Ctrl+Mayús+E abre Archivos y código de la web activa. Se muestran hasta 200 bloques y enlaces reconocibles cargados en el documento. La vista estática de HTML usa el visor de texto enriquecido de Qt, con CSS limitado, sin scripts ni recursos externos. Se conserva el código original del bloque al guardar.
 - Ctrl+S exporta el chat a Markdown. La extracción web recorre los mensajes accesibles y puede ser parcial si el servicio oculta el historial. En Linux las opciones del panel están en el menú de tres puntos. En Windows pulsa el nombre de la IA.
 
-Las notas de versiones anteriores que siguen describen la evolución del programa. Los controles y rutas de 0.21.1 tienen prioridad.
+Las notas de versiones anteriores que siguen describen la evolución del programa. Los controles y rutas de 0.22.0 tienen prioridad.
 
 ## Descargas en 0.7.1
 
@@ -97,20 +97,20 @@ Primera versión de escritorio. Aplicación Qt 6 Widgets con Qt WebEngine, SQLit
 En Dolphin abre las propiedades de la AppImage, entra en Permisos y habilita su ejecución como programa. Haz doble clic. También puedes ejecutarla desde la carpeta de descarga con estas órdenes.
 
 ```bash
-chmod +x DOC.AI-Desktop-0.21.1-x86_64.AppImage
-./DOC.AI-Desktop-0.21.1-x86_64.AppImage
+chmod +x DOC.AI-Desktop-0.22.0-x86_64.AppImage
+./DOC.AI-Desktop-0.22.0-x86_64.AppImage
 ```
 
 Si no tienes FUSE, puedes usar la siguiente variante. La extracción temporal requiere espacio adicional.
 
 ```bash
-./DOC.AI-Desktop-0.21.1-x86_64.AppImage --appimage-extract-and-run
+./DOC.AI-Desktop-0.22.0-x86_64.AppImage --appimage-extract-and-run
 ```
 
 Si hay un problema de representación en Wayland y dispones de XWayland, prueba el backend X11.
 
 ```bash
-QT_QPA_PLATFORM=xcb ./DOC.AI-Desktop-0.21.1-x86_64.AppImage
+QT_QPA_PLATFORM=xcb ./DOC.AI-Desktop-0.22.0-x86_64.AppImage
 ```
 
 No ejecutes DOC.AI como administrador. No desactives la protección de Chromium para iniciar una web. La AppImage incluye Qt, el motor web y la inferencia. Necesita los componentes de sistema habituales de un escritorio Linux moderno, incluidos glibc, bibliotecas de gráficos y sonido y NSS.
@@ -175,7 +175,7 @@ La interfaz actualiza el texto de la respuesta en curso sin procesar todo el his
 Para ejecutar la prueba de tres turnos con la AppImage utiliza un directorio HOME temporal vacío. La prueba modifica los ajustes del perfil de prueba y usa una espera real de un minuto.
 
 ```bash
-HOME="$(mktemp -d)" QT_QPA_PLATFORM=offscreen ./DOC.AI-Desktop-0.21.1-x86_64.AppImage --appimage-extract-and-run --test-cycle /ruta/modelo.gguf
+HOME="$(mktemp -d)" QT_QPA_PLATFORM=offscreen ./DOC.AI-Desktop-0.22.0-x86_64.AppImage --appimage-extract-and-run --test-cycle /ruta/modelo.gguf
 ```
 
 El ensayo con Gemma 4 E2B IT Q4_K_M de Unsloth usa el GGUF con SHA-256 740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8. Los pesos no están incluidos. La prueba comprueba la respuesta FARO y el estado de carga de los turnos. Los modelos pequeños pueden fallar la instrucción aunque el estado sea correcto. Con Qwen3 0.6B falló el primer mensaje con la personalidad de AIgor. Con un mensaje de sistema corto Qwen3 recordó FARO. Con Gemma 3 1B la segunda respuesta falló con y sin caché.

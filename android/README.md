@@ -1,4 +1,4 @@
-# DOC.AI 0.21.1
+# DOC.AI 0.22.0
 
 En Todas → Repositorios se incluye GitHub · daviddoc. Este acceso queda fuera de las consultas compartidas.
 ## Guardar código y archivos en Android
@@ -343,7 +343,7 @@ La interfaz es propia. [ChatterUI](https://github.com/Vali-98/ChatterUI) es la r
 
 ## Compilación y pruebas
 
-Define JAVA_HOME para JDK 21 y ANDROID_HOME para el SDK con plataforma 36 y Build Tools 35.0.0, NDK 26.3.11579264 y CMake 3.22.1. Ejecuta `bash build.sh` en Linux con zip, curl, dpkg-deb y sha256sum instalados. vulkan.sh descarga y verifica las cabeceras Vulkan y SPIR-V de Debian si no se proporciona VKROOT con las cabeceras y los archivos de CMake. Se genera out/DOC.AI-0.21.1-arm64.apk. El script crea una clave local de pruebas si falta. Para tu propia firma define KEY y KEY_PASS. Conserva tu clave para futuras actualizaciones. La clave del APK entregado queda excluida del ZIP. Una firma distinta obliga a desinstalar la versión previa y elimina los datos locales de la app.
+Define JAVA_HOME para JDK 21 y ANDROID_HOME para el SDK con plataforma 36 y Build Tools 35.0.0, NDK 26.3.11579264 y CMake 3.22.1. Ejecuta `bash build.sh` en Linux con zip, curl, dpkg-deb y sha256sum instalados. vulkan.sh descarga y verifica las cabeceras Vulkan y SPIR-V de Debian si no se proporciona VKROOT con las cabeceras y los archivos de CMake. Se genera out/DOC.AI-0.22.0-arm64.apk. El script crea una clave local de pruebas si falta. Para tu propia firma define KEY y KEY_PASS. Conserva tu clave para futuras actualizaciones. La clave del APK entregado queda excluida del ZIP. Una firma distinta obliga a desinstalar la versión previa y elimina los datos locales de la app.
 
 Ejecuta `node tests/web.cjs` para comprobar los adaptadores simulados, `python3 tests/check.py` para comprobar los recursos del APK y el catálogo, y `node tests/blob.cjs` con Node 24 para probar la lectura por bloques con FileReader simulado. Falta validar en Android los tiempos de cambio, teclado, flujos reales de acceso, adjuntos, descargas y recuperación tras suspensión. Las direcciones son accesos web sujetos a cambios, disponibilidad geográfica y condiciones de cada proveedor.
 
