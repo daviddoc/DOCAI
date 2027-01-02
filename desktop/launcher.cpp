@@ -26,6 +26,5 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int){
  if(!CreateProcessW(py.c_str(),cmd.data(),nullptr,nullptr,FALSE,0,nullptr,bin.c_str(),&si,&pi)){
   MessageBoxW(nullptr,L"Extrae el ZIP completo en una carpeta local.",L"DOC.AI",MB_ICONERROR);return 1;}
  CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
- if(!pid){fs::remove(exe.wstring()+L".old",ec);fs::remove_all(backup,ec);}
  return 0;
 }

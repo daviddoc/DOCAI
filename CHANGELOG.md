@@ -4,6 +4,9 @@
 
 ### Nuevas funcionalidades
 
+- Comparte ajustes, favoritos, pestañas, agentes, conversaciones y prompts entre Linux y Windows en una carpeta portátil. Incluye migración con copias, bloqueo de perfil y rutas relativas para retratos y modelos internos.
+- Configura la búsqueda de actualizaciones en escritorio. Conserva la versión anterior, comprueba el SHA-256 adicional cuando GitHub lo proporciona y evita iniciar la instalación durante generaciones o descargas web.
+
 - Revisa y selecciona los mensajes recuperados antes de exportar un chat web en Android, Linux o Windows.
 - Guarda Markdown con propiedades de Obsidian, actualiza un archivo anterior compatible o crea una página HTML autónoma.
 - Incluye los recursos accesibles de los mensajes seleccionados en el HTML o en un ZIP junto al Markdown.

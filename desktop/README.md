@@ -133,7 +133,7 @@ Comparar IA abre hasta cuatro paneles. La barra superior pide confirmación ante
 
 ## Datos y copias
 
-Ajustes → Abrir carpeta de datos. Por defecto es ~/.local/share/DOC.AI. La base desktop.sqlite y las copias contienen texto en claro. Protege especialmente el material con información personal. Las copias .docai incluyen preferencias, agentes, conversaciones, historial y prompts. Excluyen los perfiles web y los archivos de fotos y modelos, cuyas rutas deben existir en el equipo de destino. La restauración agrega copias con identificadores nuevos, por lo que repetirla duplica entradas.
+Ajustes → Abrir carpeta de datos. La versión nativa y la AppImage usan Datos junto al ejecutable. En el primer inicio puedes copiar el perfil anterior de ~/.local/share/DOC.AI. Para combinarlo con un perfil anterior de Windows, conserva Datos/docai.json y abre primero Linux. La base desktop.sqlite y las copias contienen texto en claro. Protege especialmente el material con información personal. Las copias .docai incluyen preferencias, agentes, conversaciones, historial y prompts. Excluyen los perfiles web y los archivos de fotos y modelos, cuyas rutas deben existir en el equipo de destino. La restauración agrega copias con identificadores nuevos, por lo que repetirla duplica entradas.
 
 Ajustes → Importar DOC.AI o configuración Android acepta la exportación JSON DOCIA-3 de Android. Se importan agentes, sus instrucciones y memoria, fotos de agentes, favoritos de agentes y prompts. Reasigna cada modelo. El JSON de Android no contiene las conversaciones. Esta versión no sincroniza datos ni exporta al formato de Android.
 

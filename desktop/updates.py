@@ -35,6 +35,7 @@ def check(current,platform,fetch=read):
  m=fetch(asset('DOCAI-'+platform+'-'+arch+'.json')['browser_download_url'])
  name=f'DOCAI-{v}-{platform}-{arch}'+{'windows':'.exe','linux':'','linux-appimage':'.AppImage'}[platform]
  a=asset(name)
+ if a.get('digest'):require(a['digest'].lower()=='sha256:'+m['sha256'].lower())
  require((m['version'],m['tag'],m['plataforma'],m['arquitectura'],m['canal'],m['archivo'])==(v,tag,platform,arch,'estable',name))
  require(type(m['tamano']) is int and 0<m['tamano']==a['size'] and re.fullmatch('[a-fA-F0-9]{64}',m['sha256']))
  return dict(version=v,url=a['browser_download_url'],sha=m['sha256'].lower(),size=m['tamano'],notes=(r.get('body') or '')[:8000],date=r['published_at'][:10])
@@ -49,7 +50,14 @@ def download(r,dest,progress):
  progress('Comprobando…')
  if n!=r['size'] or h.hexdigest()!=r['sha']:raise ValueError("El tamaño o SHA-256 no coincide")
 def replace_linux(src,target):
- src.chmod(0o755);os.replace(src,target)
+ src.chmod(0o755)
+ backup=target.with_name(target.name+'.previous')
+ with tempfile.TemporaryDirectory(dir=target.parent,prefix='.docai-respaldo-') as tmp:
+  copy=Path(tmp)/'anterior'
+  shutil.copy2(target,copy)
+  os.replace(copy,backup)
+ os.replace(src,target)
+ return backup
 def install(r,target,pid,progress):
  target=Path(target).resolve()
  with tempfile.TemporaryDirectory(dir=target.parent,prefix='.docai-') as tmp:
@@ -70,10 +78,12 @@ def install(r,target,pid,progress):
    except Exception:
     os.replace(old,target);raise
   else:
-   replace_linux(src,target)
+   backup=replace_linux(src,target)
    env=os.environ.copy()
    for k in ['APPIMAGE','APPDIR','DOC_NATIVE','LD_LIBRARY_PATH','QTWEBENGINEPROCESS_PATH','QTWEBENGINE_RESOURCES_PATH','QTWEBENGINE_LOCALES_PATH']:env.pop(k,None)
-   subprocess.Popen([str(target),'--esperar',str(pid)],env=env,cwd=target.parent,start_new_session=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+   try:subprocess.Popen([str(target),'--esperar',str(pid)],env=env,cwd=target.parent,start_new_session=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+   except OSError:
+    os.replace(backup,target);raise
 def output(data):print(json.dumps(data),flush=True)
 if __name__=='__main__':
  try:

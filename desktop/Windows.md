@@ -1,5 +1,11 @@
 DOC.AI Desktop 0.21.1   /   Windows x64   /   Vista previa
 
+## Carpeta compartida
+
+Conserva DOC.AI.exe y bin juntos. Puedes colocar junto a ellos el binario de Linux. Datos/desktop.sqlite es común a ambos. Si quieres incorporar también un perfil antiguo de Linux, abre primero Linux y confirma la copia. El antiguo Datos/docai.json permanece como respaldo. Guarda los GGUF en Modelos junto al lanzador y vuelve a seleccionarlos. Cierra DOC.AI antes de cambiar de sistema. Protege la carpeta porque contiene tus conversaciones y los perfiles web de Windows.
+
+Ajustes → Actualizaciones permite desactivar la comprobación automática y buscar a mano. La instalación requiere confirmación. Se conserva el programa anterior en DOC.AI.exe.old y bin.old.
+
 ## Vista dividida y diseño en 0.21.1
 
 En Repositorios encontrarás GitHub · daviddoc. La barra superior reúne Vista, la consulta, Prompts, Enviar y Descargas. El envío pide confirmación y excluye GitHub y los paneles ocultos. El tema inicial utiliza la paleta de KDE Breeze Dark y los iconos SVG de Breeze incluidos en assets. Las preferencias de color se mantienen.

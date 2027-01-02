@@ -21,6 +21,10 @@ class Checks(unittest.TestCase):
    with self.assertRaises(ValueError):check(dict(manifest,**{key:val}),release)
   for key in ['prerelease','draft']:
    with self.assertRaises(ValueError):check(manifest,dict(release,**{key:True}))
+  release['assets'][0]['digest']='sha256:'+'b'*64
+  with self.assertRaises(ValueError):check(manifest,release)
+  release['assets'][0]['digest']='sha256:'+'a'*64
+  self.assertEqual(check(manifest,release)['version'],v)
   release['assets'][0]['browser_download_url']='https://otro.invalid/'
   with self.assertRaises(ValueError):check(manifest,release)
  def test_install(self):
@@ -33,6 +37,11 @@ class Checks(unittest.TestCase):
    with patch.object(u,'get',return_value=io.BytesIO(b'abc')),patch.object(subprocess,'Popen'):
     u.install(r,target,1,print)
    self.assertEqual(target.read_bytes(),b'abc');self.assertTrue(os.access(target,os.X_OK))
+   self.assertEqual((target.parent/'app.previous').read_bytes(),b'antigua')
+   target.write_bytes(b'actual')
+   with patch.object(u,'get',return_value=io.BytesIO(b'abc')),patch.object(subprocess,'Popen',side_effect=OSError),self.assertRaises(OSError):
+    u.install(r,target,1,print)
+   self.assertEqual(target.read_bytes(),b'actual')
  def test_draft(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)

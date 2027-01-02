@@ -7,7 +7,7 @@ bash build.sh
 bash vulkan.sh
 mkdir -p build/licenses
 cp credits.txt /usr/share/doc/qt6-webengine-dev/copyright build/licenses/
-cp updates.py build/bin/
+cp updates.py portable.py build/bin/
 bash packaging/native.sh "$T/native"
 cp build/bin/* "$T/app/bin/"
 # Las bibliotecas de Qt autocontenidas se emplean únicamente en la AppImage.

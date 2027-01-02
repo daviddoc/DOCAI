@@ -30,13 +30,14 @@
         if(!info["compilacion"].toInt()){if(manual)updateStatus("Compilación local sin actualizaciones.");return;}
         if(updating)return;
         auto now=QDateTime::currentSecsSinceEpoch();
-        if(!manual&&now-pref("updateAt","0").toLongLong()<21600)return;
+        if(!manual&&(pref("autoUpdates","1")!="1"||now-pref("updateAt","0").toLongLong()<21600))return;
         auto path=qEnvironmentVariable("APPIMAGE");
         Str kind=path.isEmpty()?"linux":"linux-appimage";
         if(path.isEmpty())path=qEnvironmentVariable("DOC_NATIVE");
-        if(install&&(path.isEmpty()||busy||loading)){warn("Cierra la generación o usa el paquete instalado.");return;}
+        if(install&&(path.isEmpty()||busy||loading||!transfers.isEmpty())){warn("Espera a que terminen las tareas y descargas o usa el paquete instalado.");return;}
         if(install&&!confirm("¿Actualizar a "+available["version"].toString()+" y reiniciar?"))return;
         updating=true;
+        if(install)setEnabled(false);
         if(!install)put("updateAt",Str::number(now));
         if(manual)updateStatus(install?"Descargando…":"Buscando actualizaciones…");
         auto proc=new QProcess(this);
@@ -49,7 +50,7 @@
                 proc->setProperty("result",true);
                 if(line.contains("error")){
                     if(manual){updateStatus(line["error"].toString());if(install)warn(line["error"].toString());}
-                }else if(line.contains("restart")){updateStatus("Reiniciando…");qApp->quit();}
+                }else if(line.contains("restart")){updateStatus("Reiniciando…");if(close())qApp->quit();}
                 else{
                     available=line;
                     if(!line.isEmpty())showRelease();
@@ -57,13 +58,18 @@
                 }
             }
         });
-        auto finished=[=]{updating=false;if(manual&&!proc->property("result").toBool())updateStatus("No se pudo ejecutar el actualizador. Comprueba Python 3.");proc->deleteLater();};
+        auto finished=[=]{if(install)setEnabled(true);updating=false;if(manual&&!proc->property("result").toBool())updateStatus("No se pudo ejecutar el actualizador. Comprueba Python 3.");proc->deleteLater();};
         connect(proc,&QProcess::finished,this,finished);
         connect(proc,&QProcess::errorOccurred,this,[=](QProcess::ProcessError e){if(e==QProcess::FailedToStart)finished();});
         proc->start("/usr/bin/python3",args);
     }
     void updatesPage(QFormLayout *f){
         f->addRow(label(buildInfo()["descripcion"].toString()));
+        auto automatic=new QCheckBox("Buscar automáticamente cada 6 horas");
+        automatic->setChecked(pref("autoUpdates","1")=="1");
+        automatic->setEnabled(buildInfo()["compilacion"].toInt()!=0);
+        connect(automatic,&QCheckBox::toggled,this,[](bool on){put("autoUpdates",on?"1":"0");});
+        f->addRow(automatic);
         updateMessage=label("");updateMessage->setTextFormat(Qt::PlainText);updateMessage->setWordWrap(true);f->addRow(updateMessage);
         updateNotes=new QTextBrowser;updateNotes->hide();f->addRow(updateNotes);
         updateButton=btn("Actualizar y reiniciar",[this]{checkUpdates(true,true);});updateButton->hide();f->addRow(updateButton);

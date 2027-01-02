@@ -124,11 +124,14 @@ QVariant val(Str cmd, QVariantList args = {}) {
 }
 Obj parse(Str v) { return QJsonDocument::fromJson(v.toUtf8()).object(); }
 Str json(Obj v) { return QString::fromUtf8(QJsonDocument(v).toJson(QJsonDocument::Compact)); }
+Str resolvePath(Str);
+Str storePath(Str,bool);
 Str pref(Str k, Str fallback = "") {
     auto v = val("select value from prefs where name=?", {k});
-    return v.isNull() ? fallback : v.toString();
+    return v.isNull() ? fallback : k=="photo" ? resolvePath(v.toString()) : v.toString();
 }
-void put(Str k, Str v) { sql("insert or replace into prefs values(?,?)", {k, v}); }
+void put(Str k, Str v) { sql("insert or replace into prefs values(?,?)", {k, k=="photo"?storePath(v,true):v}); }
+#include "portable.inc"
 Str uid() { return QUuid::createUuid().toString(QUuid::Id128); }
 QString rich(Str text) { return text.toHtmlEscaped().replace("\n", "<br>"); }
 struct Site {
@@ -200,7 +203,7 @@ struct App : QMainWindow {
         if(!quick){
             collapsed=side->isHidden();
             QSettings session(dir+"/session.ini",QSettings::IniFormat);
-            session.setValue("sidebarCollapsed",collapsed);
+            session.setValue("sidebarCollapsed",collapsed);put("sidebarCollapsed",collapsed?"1":"0");
         }
         syncSidebar();
     }
@@ -323,7 +326,7 @@ struct App : QMainWindow {
         side->setObjectName("sidebar");
         side->setFixedWidth(238);
         h->addWidget(side);
-        collapsed=QSettings(dir+"/session.ini",QSettings::IniFormat).value("sidebarCollapsed",false).toBool();
+        collapsed=pref("sidebarCollapsed",QSettings(dir+"/session.ini",QSettings::IniFormat).value("sidebarCollapsed",false).toBool()?"1":"0")=="1";
         side->setVisible(!collapsed);
         auto sl = col(side, 10, 7);
         sideSearch=field("","Buscar IA o agente…");
@@ -418,7 +421,16 @@ struct App : QMainWindow {
         key("F11", [this] { isFullScreen() ? showNormal() : showFullScreen(); });
         updateBanner=btn("",[this]{checkUpdates(true,true);});
         statusBar()->addPermanentWidget(updateBanner);updateBanner->hide();
-        if(!qApp->arguments().filter("--test-").size())QTimer::singleShot(2000,this,[this]{checkUpdates(false);});
+        if(qApp->arguments().filter("--test-").isEmpty()&&buildInfo()["compilacion"].toInt()){
+            auto timer=new QTimer(this);
+            connect(timer,&QTimer::timeout,this,[this]{checkUpdates(false);});
+            QTimer::singleShot(12000,this,[this,timer]{
+                checkUpdates(false);timer->start(15*60000);
+                connect(qApp,&QGuiApplication::applicationStateChanged,this,[this](Qt::ApplicationState state){
+                    if(state==Qt::ApplicationActive)checkUpdates(false);
+                });
+            });
+        }
         idle.setSingleShot(true);
         connect(&idle, &QTimer::timeout, this, [this] { releaseEngine(); });
         engine.setProgram(bin + "/docai-engine");
@@ -448,7 +460,7 @@ struct App : QMainWindow {
             auto pages=pref("resumePages","20").toInt();if(pages>20){pageTurns=qMin(pages,500);redraw();}
             if(y>=0)QTimer::singleShot(0,log,[this,last,y]{if(chat==last&&log)log->verticalScrollBar()->setValue(y);});
         }else home(pref("start", "Favoritas"));
-        auto layout=QSettings(dir+"/session.ini",QSettings::IniFormat).value("layout").toStringList();
+        auto layout=sessionList("layout");
         if(pref("restore","1")=="1"&&!layout.isEmpty())web(layout,chat);
         note("Ctrl+K   Buscar       Ctrl+B   Barra lateral       Ctrl+N   Nueva conversación       "
              "Ctrl+Mayús+Espacio   Ventana rápida");
@@ -469,7 +481,7 @@ struct App : QMainWindow {
             e->ignore();
             return;
         }
-        QSettings(dir+"/session.ini",QSettings::IniFormat).setValue("layout",pref("restore","1")=="1"&&panes.size()>1?visible:QStringList());
+        storeList("layout",pref("restore","1")=="1"&&!panes.isEmpty()?visible:QStringList());
         put("resumeId",chat);
         if(log){auto b=log->verticalScrollBar();put("resumePos",Str::number(b->value()+36>=b->maximum()?-1:b->value()));put("resumePages",Str::number(pageTurns));}
         storeTabs();stop();
@@ -666,7 +678,11 @@ struct App : QMainWindow {
         star(l, key, refresh);
         return w;
     }
-    Obj agent(Str id) { return parse(val("select data from agents where id=?", {id}).toString()); }
+    Obj agent(Str id) {
+        auto a=parse(val("select data from agents where id=?", {id}).toString());
+        for(auto k:{"photo","model","projector"})if(a.contains(k))a[k]=resolvePath(a[k].toString());
+        return a;
+    }
     void home(Str mode, Str term = "") {
         clear(mode);
         nav();
@@ -720,7 +736,7 @@ struct App : QMainWindow {
                         name,
                         a["model"].toString().isEmpty() ? "Asignar GGUF"
                                                         : QFileInfo(a["model"].toString()).fileName(),
-                        id, [=] { agentPage(id); }, refresh, [=] { editAgent(id); }, a["photo"].toString()));
+                        id, [=] { agentPage(id); }, refresh, [=] { editAgent(id); }, resolvePath(a["photo"].toString())));
             }
             if (mode != "Agentes")
                 for (auto s : sites) {
@@ -860,8 +876,8 @@ struct App : QMainWindow {
             auto key = QString::fromLatin1(
                 QCryptographicHash::hash(id.toUtf8(), QCryptographicHash::Sha256).toHex());
             auto p = new QWebEngineProfile(key, this);
-            p->setPersistentStoragePath(dir + "/web/" + key);
-            p->setCachePath(dir + "/cache/" + key);
+            p->setPersistentStoragePath(linuxProfile + "/web/" + key);
+            p->setCachePath(linuxProfile + "/cache/" + key);
             p->setPersistentCookiesPolicy(QWebEngineProfile::ForcePersistentCookies);
             p->setHttpCacheMaximumSize(64 * 1024 * 1024);
             connect(p, &QWebEngineProfile::downloadRequested, this, &App::download, Qt::DirectConnection);
@@ -1177,6 +1193,7 @@ struct App : QMainWindow {
             agentPage(id);
     }
     void putAgent(Str id, Obj a) {
+        for(auto k:{"photo","model","projector"})if(a.contains(k))a[k]=storePath(a[k].toString(),Str(k)=="photo");
         sql("insert into agents values(?,?) on conflict(id) do update set data=excluded.data", {id, json(a)});
     }
     void agentPage(Str id) {
@@ -2220,6 +2237,7 @@ int main(int argc, char **argv) {
     app.setWindowIcon(QIcon(bin + "/../docai.png"));
     app.setApplicationVersion(parse(txt("build.json"))["version"].toString());
     dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    selectDataDir();
     QDir().mkpath(dir);
     auto font = [](Str file) {
         auto id = QFontDatabase::addApplicationFont(assets + file);
@@ -2233,6 +2251,7 @@ int main(int argc, char **argv) {
         QMessageBox::information(nullptr, "DOC.AI", "DOC.AI ya está abierto.");
         return 1;
     }
+    if(!migrateProfile())return 1;
     auto db = QSqlDatabase::addDatabase("QSQLITE");
     db.setDatabaseName(dir + "/desktop.sqlite");
     if (!db.open()) {

@@ -148,7 +148,7 @@ void extractFile(QFileInfo f) {
 }
 void models() {
     Popup d(this, "Modelos locales", 700);
-    Str root = dir + "/modelos";
+    Str root = portableRoot.isEmpty()?dir + "/modelos":portableRoot+"/Modelos";
     QDir().mkpath(root);
     auto local = new QListWidget;
     auto scan = [&] {
@@ -200,7 +200,7 @@ void models() {
         auto path = local->currentItem()->data(Qt::UserRole).toString();
         auto q = sql("select data from agents");
         while (q.next())
-            if (parse(q.value(0).toString())["model"] == path) {
+            if (resolvePath(parse(q.value(0).toString())["model"].toString()) == path) {
                 warn("Cambia primero el modelo de los agentes que lo usan.");
                 return;
             }

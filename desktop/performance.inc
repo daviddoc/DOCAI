@@ -12,13 +12,13 @@ bool lowMemory(qint64 extra=0) {
 }
 void storeTabs(){
     QSettings session(dir+"/session.ini",QSettings::IniFormat);
+    storeList("tabs",pref("restore","1")=="1"?order:QStringList());
     if(pref("restore","1")=="1")session.setValue("tabs",order);
     else session.remove("tabs");
 }
 void restoreTabs(){
     if(pref("restore","1")!="1")return;
-    QSettings session(dir+"/session.ini",QSettings::IniFormat);
-    for(const Str &id:session.value("tabs").toStringList())
+    for(const Str &id:sessionList("tabs"))
         if(!url(id).isEmpty()&&!order.contains(id)&&order.size()<pref("max","8").toInt())order.append(id);
 }
 void wake(Str id){

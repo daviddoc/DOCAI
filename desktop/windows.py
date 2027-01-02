@@ -1,4 +1,5 @@
 import html
+from portable import open_store, session_id
 import os, sys, json, time, traceback, hashlib
 from pathlib import Path
 
@@ -328,7 +329,6 @@ class Window(QMainWindow):
         s.resize(1260, 820)
         from updates_ui import Updates,info
         s.setWindowTitle("DOC.AI    /    "+info["descripcion"])
-        s.updates=Updates(s)
         s.js = QJSEngine(s)
         s.js.evaluate(asset("marked.js"))
 
@@ -336,11 +336,9 @@ class Window(QMainWindow):
         s.code_blocks=[]
         s.last_render=0
         s.setWindowIcon(QIcon(str(base / "docai.png")))
-        s.path = data / "docai.json"
-        s.d = (
-            json.loads(s.path.read_text("utf8"))
-            if s.path.exists()
-            else dict(
+        s.store = open_store(data)
+        s.d = s.store.load(
+            dict(
                 agents=[
                     dict(
                         name="AIgor",
@@ -364,6 +362,7 @@ class Window(QMainWindow):
             )
         )
         s.p = s.d["prefs"]
+        s.updates=Updates(s)
         s.apply_look(s.p.get("theme",""),s.p.get("accent",""),False)
         QShortcut("Ctrl+Shift+T",s,activated=s.appearance)
         s.order = list(dict.fromkeys(n for n in s.d.get("open", []) if n in sites))[:s.p.get("tabs",10)] if s.p.get("restore",True) else []
@@ -589,9 +588,7 @@ class Window(QMainWindow):
 
     def save(s):
         s.d["open"] = s.order if s.p.get("restore",True) else []
-        tmp = s.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(s.d, ensure_ascii=False), "utf8")
-        tmp.replace(s.path)
+        s.store.save(s.d)
 
     def activate_item(s,item):
         group=item.data(257)
@@ -720,7 +717,16 @@ class Window(QMainWindow):
     def system_prompt(s):
         a=s.agent;user=s.p.get("user","Maestro")
         body="\n".join(a[k] for k in FIELDS[1:-1] if k!="greeting" and a.get(k))
+        if s.row.get("summary"):
+            body+="\nResumen previo de este chat: "+s.row["summary"]
         return f"Eres {a['name']}. Tu interlocutor es {user}.\n"+body.replace("{{char}}",a["name"]).replace("{{user}}",user)
+
+    def context_turns(s):
+        turns=s.row["turns"]
+        start=max(0,len(turns)-320)
+        if s.row.get("summary"):
+            start=max(start,2*min(len(turns)//2,s.row.get("covered",0)))
+        return turns[start:]
 
     def preload(s):
         if s.busy or s.warming or not s.isVisible() or s.stack.currentIndex()!=0 or not s.p.get("warm",True) or not s.p.get("idle",5) or s.proc.state()!=QProcess.NotRunning:
@@ -736,12 +742,12 @@ class Window(QMainWindow):
             left=max(0,min(s.p.get("primeBytes",2048),4096,req["ctx"]-s.p.get("limit",1024)-128))
             prefix=s.system_prompt().encode()[:left].decode("utf8","ignore")
             prepared=[prefix];left-=len(prefix.encode())
-            turns=s.row["turns"][-320:] if s.p.get("primeHistory") else []
+            turns=s.context_turns() if s.p.get("primeHistory") else []
             for i in range(0,len(turns)-1,2):
                 left-=len(turns[i].encode())+len(turns[i+1].encode())+64
                 if left<0:break
                 prepared.extend(turns[i:i+2])
-            if prefix:req.update(messages=prepared+[""],limit=1,session=s.row["id"],reason=s.p.get("reason",2),jinja=True,temp=0.0)
+            if prefix:req.update(messages=prepared+[""],limit=1,session=session_id(s.row["id"]),reason=s.p.get("reason",2),jinja=True,temp=0.0)
         s.phase_start=time.monotonic()
         s.model_loading=req["path"]
         if req["messages"]:
@@ -878,9 +884,9 @@ class Window(QMainWindow):
         system=s.system_prompt()
         s.first=None
         req = dict(
-            path=a["model"],
-            messages=[system] + s.row["turns"][-320:] + [s.question],
-            session=s.row["id"],
+            path=a["model"],temp=a.get("temp",0.5),
+            messages=[system] + s.context_turns() + [s.question],
+            session=session_id(s.row["id"]),
             ctx=s.p.get("ctx", 4096),
             threads=s.p.get("threads", THREADS),
             limit=s.p.get("limit", 1024),
@@ -892,7 +898,7 @@ class Window(QMainWindow):
         if s.p.get("diskKV") and not req["mtp"]:
             import shutil
             try:
-                folder=data/"kv04"
+                folder=data/"kv-windows"
                 folder.mkdir(exist_ok=True)
                 info=Path(req["path"]).stat()
                 key=json.dumps([req["path"], info.st_size,info.st_mtime_ns,req["ctx"],req["session"]])
@@ -1554,7 +1560,7 @@ class Window(QMainWindow):
         s.stack.setCurrentIndex(0)
 
     def trim_cache(s,keep=None):
-        for file in (data/"kv04").glob("*.kv*"):
+        for file in (data/"kv-windows").glob("*.kv*"):
             if file!=keep:
                 try: file.unlink()
                 except OSError: s.note("No se pudo borrar la caché")
@@ -1989,6 +1995,18 @@ def init():
 
 if __name__ == "__main__":
     app = init()
-    w = Window()
+    lock=QLockFile(str(data/"instance.lock"))
+    if not lock.tryLock(100):
+        QMessageBox.warning(None,"DOC.AI","Perfil ocupado o sin permiso de escritura. Cierra la otra instancia.")
+        sys.exit(1)
+    try:
+        w = Window()
+    except Exception:
+        traceback.print_exc()
+        QMessageBox.critical(None,"DOC.AI","No se pudo abrir el perfil. Revisa Datos/errores.log y las copias de seguridad.")
+        sys.exit(1)
     w.show()
-    sys.exit(app.exec())
+    result=app.exec()
+    w.store.db.close()
+    lock.unlock()
+    sys.exit(result)

@@ -52,7 +52,7 @@ for wheel in (t / "wheels").glob("*.whl"):
                 z.extract(n, b)
 shutil.copy(t / "core/docai-engine.exe", b)
 shutil.copytree("assets", b / "assets", dirs_exist_ok=True)
-for f in ["credits.txt", "docai.svg", "docai.png", "windows.py","updates.py","updates_ui.py"]:
+for f in ["credits.txt", "docai.svg", "docai.png", "windows.py","portable.py","updates.py","updates_ui.py"]:
     if Path(f).exists():
         shutil.copy(f, b)
 if Path("Windows.md").exists():
